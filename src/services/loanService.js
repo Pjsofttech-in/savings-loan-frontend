@@ -30,3 +30,8 @@ export async function recordLoanPayment(loanId, payment) {
   const { data } = await apiClient.post(`/api/loans/${encodeURIComponent(loanId)}/payments`, payment);
   return data;
 }
+
+export async function fetchLoanEligibility(memberId) {
+  const { data } = await apiClient.get(`/api/loans/eligibility/${encodeURIComponent(memberId)}`);
+  return data;
+}

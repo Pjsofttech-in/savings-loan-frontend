@@ -30,3 +30,14 @@ export function isLoanOverdue(loan) {
     && outstandingAmount(loan) > 0
     && daysBetweenDates(loan.dueDate) > 0;
 }
+
+export function memberCode(loan) {
+  return loan.memberLoginId || loan.memberId || "—";
+}
+
+export function guarantorList(loan) {
+  return [
+    { id: loan.guarantor1Id, name: loan.guarantor1Name, code: loan.guarantor1LoginId },
+    { id: loan.guarantor2Id, name: loan.guarantor2Name, code: loan.guarantor2LoginId },
+  ].filter((guarantor) => guarantor.name);
+}

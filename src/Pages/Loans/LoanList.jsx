@@ -6,7 +6,7 @@ import {
   recordLoanPayment,
 } from "../../services/loanService";
 import { getRegistrationSettings } from "../../services/settingsService";
-import { daysBetweenDates, isLoanOverdue, loanStatus, localDateString, money, outstandingAmount } from "./loanUtils";
+import { daysBetweenDates, guarantorList, isLoanOverdue, loanStatus, localDateString, memberCode, money, outstandingAmount } from "./loanUtils";
 
 const PAGE_SIZE = 8;
 const PAYMENT_MODES = ["Cash", "UPI / Online", "Bank Transfer", "Cheque"];
@@ -95,6 +95,9 @@ export default function LoanList() {
         loan.loanNo,
         loan.memberName,
         loan.memberId,
+        loan.memberLoginId,
+        loan.guarantor1Name,
+        loan.guarantor2Name,
         loan.purpose,
       ].filter(Boolean).join(" ").toLowerCase().includes(normalizedQuery);
       const matchesStatus = statusFilter === "All" || status === statusFilter;
@@ -117,6 +120,12 @@ export default function LoanList() {
   const pageLoans = filteredLoans.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const totalOutstanding = filteredLoans.reduce((sum, loan) => sum + outstandingAmount(loan), 0);
   const totalPenalty = filteredLoans.reduce((sum, loan) => sum + (Number(loan.penaltyDue) || 0), 0);
+  const totalGiven = filteredLoans.reduce((sum, loan) => sum + (Number(loan.amount) || 0), 0);
+  const totalPaid = filteredLoans.reduce((sum, loan) => sum + (Number(loan.paidAmount) || 0), 0);
+  const completedLoans = filteredLoans.filter((loan) => loanStatus(loan) === "Completed");
+  const completedAmount = completedLoans.reduce((sum, loan) => sum + (Number(loan.amount) || 0), 0);
+  const pendingLoans = filteredLoans.filter((loan) => outstandingAmount(loan) > 0);
+  const penaltyLoans = filteredLoans.filter((loan) => Number(loan.penaltyDue) > 0);
 
   const handleDelete = async (loan) => {
     if (!window.confirm(`Delete ${loan.loanNo} and its payment history?`)) return;
@@ -164,20 +173,37 @@ export default function LoanList() {
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{notice}</p>}
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
         <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs">
-          <span className="text-slate-500">Filtered principal outstanding</span>
-          <strong className="ml-2 text-sm text-teal-800">{money(totalOutstanding)}</strong>
+          <span className="block text-slate-500">Loan given</span>
+          <strong className="text-sm text-teal-800">{money(totalGiven)}</strong>
+          <span className="block text-[10px] text-slate-500">{filteredLoans.length} loans</span>
         </div>
         <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs">
-          <span className="text-slate-500">Assessed penalty due</span>
-          <strong className="ml-2 text-sm text-amber-800">{money(totalPenalty)}</strong>
+          <span className="block text-slate-500">Loan paid</span>
+          <strong className="text-sm text-emerald-700">{money(totalPaid)}</strong>
+          <span className="block text-[10px] text-slate-500">Repaid so far</span>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs">
+          <span className="block text-slate-500">Loan over (completed)</span>
+          <strong className="text-sm text-sky-800">{completedLoans.length} loans</strong>
+          <span className="block text-[10px] text-slate-500">{money(completedAmount)} given</span>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs">
+          <span className="block text-slate-500">Loan pending (principal outstanding)</span>
+          <strong className="text-sm text-red-700">{money(totalOutstanding)}</strong>
+          <span className="block text-[10px] text-slate-500">{pendingLoans.length} loans</span>
+        </div>
+        <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs lg:col-span-1">
+          <span className="block text-slate-500">Penalty due</span>
+          <strong className="text-sm text-amber-800">{money(totalPenalty)}</strong>
+          <span className="block text-[10px] text-slate-500">{penaltyLoans.length} loans</span>
         </div>
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-6">
-          <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search loan, member or purpose…" aria-label="Search loans" className="h-10 rounded-lg border border-slate-300 px-3 text-xs" />
+          <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search loan, member, guarantor or purpose…" aria-label="Search loans" className="h-10 rounded-lg border border-slate-300 px-3 text-xs" />
           <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} aria-label="Filter by loan status" className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs">
             <option>All</option><option>Approved</option><option>Active</option><option>Completed</option>
           </select>
@@ -192,13 +218,13 @@ export default function LoanList() {
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[1400px] border-collapse text-left text-xs">
             <thead className="bg-teal-700 text-white">
-              <tr><th className="p-3">Loan / Member</th><th className="p-3">Application</th><th className="p-3">Due date</th><th className="p-3">Installment</th><th className="p-3">Outstanding</th><th className="p-3">Penalty due</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr>
+              <tr><th className="p-3">Loan / Member ID</th><th className="p-3">Due date</th><th className="p-3">Loan date</th><th className="p-3">Loan amount</th><th className="p-3">Outstanding</th><th className="p-3">EMI</th><th className="p-3">Penalties</th><th className="p-3">Guarantors</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
-                <tr><td colSpan="8" className="p-8 text-center text-slate-500">Loading loan records…</td></tr>
+                <tr><td colSpan="10" className="p-8 text-center text-slate-500">Loading loan records…</td></tr>
               ) : pageLoans.length ? pageLoans.map((loan) => {
                 const status = loanStatus(loan);
                 const overdue = isLoanOverdue(loan);
@@ -210,16 +236,23 @@ export default function LoanList() {
                     <td className="p-3">
                       <strong className="block text-teal-800">{loan.loanNo || `LOAN-${loan.id}`}</strong>
                       <span>{loan.memberName || `Member ${loan.memberId}`}</span>
+                      <span className="block text-[10px] font-semibold text-slate-500">Member ID: {memberCode(loan)}</span>
                       {loan.purpose && <span className="block max-w-52 truncate text-[10px] text-slate-500" title={loan.purpose}>{loan.purpose}</span>}
                     </td>
-                    <td className="p-3">{loan.applicationDate || "—"}</td>
                     <td className="p-3">
                       {loan.dueDate || "—"}
                       {(overdue || hasPenaltyDue) && <span className={`mt-1 block font-bold ${reminderDue ? "text-red-700" : "text-amber-700"}`}>{hasPenaltyDue && !overdue ? "Penalty due" : reminderDue ? "Reminder due" : `${overdueDays} days overdue`}</span>}
                     </td>
-                    <td className="p-3">{money(loan.installmentAmount)}<span className="block text-[10px] text-slate-500">{loan.installmentsPaid || 0}/{loan.termMonths || 1} paid</span></td>
+                    <td className="p-3">{loan.applicationDate || "—"}</td>
+                    <td className="p-3 font-bold">{money(loan.amount)}</td>
                     <td className="p-3 font-bold">{money(outstandingAmount(loan))}</td>
+                    <td className="p-3">{money(loan.installmentAmount)}<span className="block text-[10px] text-slate-500">{loan.installmentsPaid || 0}/{loan.termMonths || 1} paid</span></td>
                     <td className="p-3 font-bold text-amber-800">{money(loan.penaltyDue)}</td>
+                    <td className="p-3">
+                      {guarantorList(loan).length ? guarantorList(loan).map((guarantor, index) => (
+                        <span key={`${guarantor.id}-${index}`} className="block">{index + 1}. {guarantor.name}{guarantor.code ? <span className="text-[10px] text-slate-500"> · {guarantor.code}</span> : null}</span>
+                      )) : <span className="text-slate-400">—</span>}
+                    </td>
                     <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${status === "Completed" ? "bg-emerald-100 text-emerald-800" : status === "Rejected" ? "bg-red-100 text-red-800" : status === "Pending" ? "bg-slate-100 text-slate-700" : overdue ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-800"}`}>{status}</span></td>
                     <td className="p-3">
                       <div className="flex min-w-48 flex-wrap gap-1.5">
@@ -238,7 +271,7 @@ export default function LoanList() {
                     </td>
                   </tr>
                 );
-              }) : <tr><td colSpan="8" className="p-8 text-center text-slate-500">No loans match these filters.</td></tr>}
+              }) : <tr><td colSpan="10" className="p-8 text-center text-slate-500">No loans match these filters.</td></tr>}
             </tbody>
           </table>
         </div>

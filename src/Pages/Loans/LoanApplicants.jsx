@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import apiClient from "../../services/apiClient";
 import { fetchLoans, updateLoanStatus } from "../../services/loanService";
 import { fetchShareAllocations } from "../../services/shareService";
-import { loanStatus, money } from "./loanUtils";
+import { guarantorList, loanStatus, money } from "./loanUtils";
 
 const PAID_STATUSES = new Set(["Paid", "Complete", "Installment"]);
 const PAGE_SIZE = 8;
@@ -186,11 +186,15 @@ export default function LoanApplicants() {
                 <tr><td colSpan="8" className="p-8 text-center text-slate-500">Loading applicant and member asset records…</td></tr>
               ) : pageApplicants.length ? pageApplicants.map((loan) => {
                 const status = loanStatus(loan);
+                const eligibleLimit = loan.savingsTotal + loan.shareCapitalTotal;
+                const overLimit = Number(loan.amount) - eligibleLimit > 0.005;
+                const guarantors = guarantorList(loan);
                 return (
                   <tr key={loan.id} className="hover:bg-slate-50">
                     <td className="p-3">
                       <strong className="block text-teal-800">{loan.memberName || `Member ${loan.memberId}`}</strong>
                       <span className="text-[10px] text-slate-500">{loan.loanNo || `Application ${loan.id}`} · Member #{loan.memberId}</span>
+                      {guarantors.length > 0 && <span className="block text-[10px] text-slate-500">Guarantors: {guarantors.map((guarantor) => guarantor.name).join(", ")}</span>}
                       {loan.purpose && <span className="block max-w-52 truncate text-[10px] text-slate-500" title={loan.purpose}>{loan.purpose}</span>}
                     </td>
                     <td className="p-3">{loan.applicationDate || "—"}</td>
@@ -202,8 +206,9 @@ export default function LoanApplicants() {
                     <td className="p-3">
                       {status === "Pending" ? (
                         <div className="flex min-w-32 flex-wrap gap-1.5">
-                          <button type="button" onClick={() => handleDecision(loan, "Approved")} className="rounded-md bg-emerald-700 px-2 py-1.5 text-[10px] font-bold text-white">Approve</button>
+                          <button type="button" disabled={overLimit} title={overLimit ? `Requested loan is above the member's limit of ${money(eligibleLimit)}` : undefined} onClick={() => handleDecision(loan, "Approved")} className="rounded-md bg-emerald-700 px-2 py-1.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Approve</button>
                           <button type="button" onClick={() => handleDecision(loan, "Rejected")} className="rounded-md bg-red-700 px-2 py-1.5 text-[10px] font-bold text-white">Reject</button>
+                          {overLimit && <span className="w-full text-[10px] font-semibold text-red-700">Above limit of {money(eligibleLimit)}</span>}
                         </div>
                       ) : <span className="text-[10px] text-slate-500">Decision recorded</span>}
                     </td>
