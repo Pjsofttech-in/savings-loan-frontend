@@ -333,6 +333,11 @@ export default function List({ onEditMember, view = "registration" }) {
   });
 
   const rawM = selectedMember ? (selectedMember.rawMember || selectedMember) : null;
+  const memberInvested = selectedMember
+    ? (Number(selectedMember.totalMemberFee) || 0)
+      + (Number(selectedMember.monthlySavings) || 0)
+      + (Number(selectedMember.capital) || 0)
+    : 0;
 
   return (
     <div className="p-1 lg:p-2 max-w-[1450px] mx-auto bg-white rounded-xl border border-slate-200 shadow-sm font-sans text-xs">
@@ -457,7 +462,7 @@ export default function List({ onEditMember, view = "registration" }) {
               {filteredRecords.length > 0 ? filteredRecords.map((record, index) => (
                 <tr
                   key={record.id}
-                  onClick={() => setSelectedMember(record)}
+                  onClick={() => { setActiveTab("personal"); setSelectedMember(record); }}
                   className={`cursor-pointer transition hover:bg-slate-50 ${index % 2 === 0 ? "bg-white" : "bg-slate-50/50"}`}
                 >
                   <td className="px-3 py-3.5 font-mono font-bold text-slate-600">MEM-{record.memberId}</td>
@@ -471,7 +476,7 @@ export default function List({ onEditMember, view = "registration" }) {
                   <td className="px-3 py-3.5">
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); setSelectedMember(record); }}
+                      onClick={(e) => { e.stopPropagation(); setActiveTab("personal"); setSelectedMember(record); }}
                       className="cursor-pointer rounded-md bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
                     >
                       View
@@ -511,7 +516,7 @@ export default function List({ onEditMember, view = "registration" }) {
               {filteredRecords.length > 0 ? filteredRecords.map((record, index) => (
                 <tr
                   key={record.id}
-                  onClick={() => setSelectedMember(record)}
+                  onClick={() => { setActiveTab("personal"); setSelectedMember(record); }}
                   className={`cursor-pointer transition hover:bg-slate-50 ${index % 2 === 0 ? "bg-white" : "bg-slate-50/50"}`}
                 >
                   <td className="px-3 py-3.5 font-mono font-bold text-slate-600">MEM-{record.memberId}</td>
@@ -534,7 +539,7 @@ export default function List({ onEditMember, view = "registration" }) {
                   <td className="px-3 py-3.5">
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); setSelectedMember(record); }}
+                      onClick={(e) => { e.stopPropagation(); setActiveTab("personal"); setSelectedMember(record); }}
                       className="cursor-pointer rounded-md bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
                     >
                       View
@@ -556,10 +561,10 @@ export default function List({ onEditMember, view = "registration" }) {
       {/* Professional Member Profile Modal (Left Purple Sidebar Reference Style) */}
       {selectedMember && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-5xl rounded-3xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col lg:flex-row max-h-[90vh]">
+          <div className="bg-white w-full max-w-5xl h-[90vh] min-h-0 rounded-3xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col md:flex-row">
             
             {/* Left Purple Sidebar */}
-            <div className="w-full lg:w-80 bg-[#5b51d8] text-white p-6 flex flex-col justify-between relative">
+            <div className="w-full max-h-[38vh] shrink-0 overflow-y-auto md:h-full md:max-h-none md:w-80 bg-[#5b51d8] text-white p-6 flex flex-col justify-between relative">
               <div>
                 <button 
                   onClick={() => setSelectedMember(null)}
@@ -584,10 +589,9 @@ export default function List({ onEditMember, view = "registration" }) {
                 </div>
 
                 {/* Sidebar Navigation Tabs */}
-                <div className="mt-8 space-y-1.5">
+                <div className="mt-5 space-y-1">
                   {[
-                    { id: "personal", label: "Personal information" },
-                    { id: "address", label: "Address information" },
+                    { id: "personal", label: "Personal & address" },
                     { id: "nominee", label: "Nominee details" },
                     { id: "membership", label: "Membership" },
                     { id: "documents", label: "Documents" },
@@ -617,38 +621,57 @@ export default function List({ onEditMember, view = "registration" }) {
             </div>
 
             {/* Right Content Area */}
-            <div className="flex-1 p-6 lg:p-8 overflow-y-auto bg-[#f8fafc]">
-              <div className="flex justify-between items-center pb-4 border-b border-slate-200 mb-6">
+            <div className="min-h-0 flex-1 p-6 lg:p-8 overflow-y-auto bg-[#f8fafc]">
+              <div className="flex flex-col gap-4 pb-4 border-b border-slate-200 mb-6 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Member Profile</span>
                   <h4 className="text-sm font-black text-slate-800 uppercase tracking-wider">{selectedMember.category} · 2026</h4>
                 </div>
                 
-                {/* Modal Header Actions: Edit Profile & Close */}
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      const rec = selectedMember;
-                      setSelectedMember(null);
-                      handleEditClick(rec);
-                    }}
-                    className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 shadow-sm"
-                  >
-                    ✏️ Edit Profile
-                  </button>
-                  <button 
-                    onClick={() => setSelectedMember(null)}
-                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm cursor-pointer"
-                  >
-                    ✕
-                  </button>
+                <div className="flex flex-col gap-3 lg:w-full lg:max-w-[26rem]">
+                  {/* Member asset summary */}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {[
+                      ["Total invested", memberInvested, "text-indigo-700"],
+                      ["Member fee", selectedMember.totalMemberFee, "text-emerald-700"],
+                      ["Savings paid", selectedMember.monthlySavings, "text-teal-700"],
+                      ["Share capital", selectedMember.capital, "text-sky-700"],
+                      ["Loan outstanding", selectedMember.loanBalance, "text-amber-700"],
+                      ["Net position", selectedMember.netAmount, "text-slate-800"],
+                    ].map(([label, amount, color]) => (
+                      <div key={label} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 shadow-2xs">
+                        <span className="block text-[9px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
+                        <span className={`mt-0.5 block text-xs font-extrabold ${color}`}>{formatCurrency(amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Modal Header Actions: Edit Profile & Close */}
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      onClick={() => {
+                        const rec = selectedMember;
+                        setSelectedMember(null);
+                        handleEditClick(rec);
+                      }}
+                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 shadow-sm"
+                    >
+                      ✏️ Edit Profile
+                    </button>
+                    <button 
+                      onClick={() => setSelectedMember(null)}
+                      className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Tab 1: Personal Information */}
+              {/* Tab 1: Personal and Address Information */}
               {activeTab === "personal" && (
                 <div className="space-y-4">
-                  <h3 className="text-base font-black text-[#5b51d8]">Personal information</h3>
+                  <h3 className="text-base font-black text-[#5b51d8]">Personal &amp; address information</h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Full Name</span>
@@ -678,18 +701,13 @@ export default function List({ onEditMember, view = "registration" }) {
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email</span>
                       <p className="text-sm font-black text-slate-800 mt-1">{rawM?.email || "N/A"}</p>
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Tab 2: Address Information */}
-              {activeTab === "address" && (
-                <div className="space-y-4">
-                  <h3 className="text-base font-black text-[#5b51d8]">Address information</h3>
-                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                    <div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs md:col-span-3">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Residential Address</span>
-                      <p className="text-sm font-black text-slate-800 mt-1">{selectedMember.address || "Pune, Maharashtra"}</p>
+                      <p className="text-sm font-black text-slate-800 mt-1">
+                        {[rawM?.street, rawM?.city, rawM?.taluka, rawM?.district, rawM?.state, rawM?.pincode]
+                          .filter(Boolean)
+                          .join(", ") || selectedMember.address || "N/A"}
+                      </p>
                     </div>
                   </div>
                 </div>
