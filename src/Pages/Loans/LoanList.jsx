@@ -319,7 +319,7 @@ export default function LoanList() {
                   <select value={paymentForm.paymentMode} onChange={(event) => setPaymentForm((current) => ({ ...current, paymentMode: event.target.value }))} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal">
                     {PAYMENT_MODES.map((mode) => <option key={mode}>{mode}</option>)}
                   </select>
-                </label>
+                </label> 
                 <label className="text-xs font-bold text-slate-700 sm:col-span-2">Reference / transaction ID
                   <input maxLength="100" value={paymentForm.reference} onChange={(event) => setPaymentForm((current) => ({ ...current, reference: event.target.value }))} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 font-normal" />
                 </label>
