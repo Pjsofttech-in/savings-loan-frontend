@@ -59,6 +59,7 @@ export default function Dashboard({ onStartRegistration, onShowUserList }) {
   const [selectedYear, setSelectedYear] = useState(String(CURRENT_YEAR));
   const [selectedMonth, setSelectedMonth] = useState(String(new Date().getMonth()));
   const [chartPeriod, setChartPeriod] = useState("month");
+  const [capitalPeriod, setCapitalPeriod] = useState("all");
   const [sharesData, setSharesData] = useState([]);
   const [savingsData, setSavingsData] = useState([]);
   const [dataError, setDataError] = useState("");
@@ -176,6 +177,28 @@ export default function Dashboard({ onStartRegistration, onShowUserList }) {
       ? `${MONTHS_LIST[monthIndex]} ${selectedYear}`
       : `Month-wise (${selectedYear})`;
   const formatCurrency = (value) => `₹${Number(value).toLocaleString("en-IN")}`;
+  const capitalPeriodDays = {
+    today: 1,
+    "7days": 7,
+    "30days": 30,
+    "365days": 365,
+  }[capitalPeriod];
+  const capitalPeriodStart = new Date();
+  capitalPeriodStart.setHours(0, 0, 0, 0);
+  if (capitalPeriodDays) capitalPeriodStart.setDate(capitalPeriodStart.getDate() - capitalPeriodDays + 1);
+  const capitalShares = sharesData.filter((share) => {
+    if (capitalPeriod === "all") return true;
+    const date = parseRecordDate(share);
+    return date && date >= capitalPeriodStart && date <= new Date();
+  });
+  const capitalUnits = capitalShares.reduce(
+    (sum, share) => sum + (Number(share.quantity) || Number(share.numberOfShares) || 0),
+    0,
+  );
+  const capitalValue = capitalShares.reduce(
+    (sum, share) => sum + (Number(share.totalAmount) || (Number(share.quantity || 1) * 1000)),
+    0,
+  );
 
   return (
     <div className="p-2 lg:p-3 max-w-[1450px] mx-auto bg-white rounded-xl border border-slate-200 shadow-sm font-sans text-xs">
@@ -204,15 +227,30 @@ export default function Dashboard({ onStartRegistration, onShowUserList }) {
 
         <div className="bg-[#ffedd5] border border-[#fed7aa] rounded-2xl p-5 shadow-sm">
           <div className="flex justify-between items-start mb-3">
-            <span className="text-[#c2410c] text-xs font-black tracking-wider uppercase">Share Capital Pool</span>
+            <span className="text-[#c2410c] text-xs font-black tracking-wider uppercase">Capital</span>
             <span className="bg-white/90 w-8 h-8 rounded-xl flex items-center justify-center text-[#c2410c] font-black text-xs shadow-sm">📊</span>
           </div>
+          <label className="mb-3 block">
+            <span className="sr-only">Capital time period</span>
+            <select
+              aria-label="Capital time period"
+              value={capitalPeriod}
+              onChange={(event) => setCapitalPeriod(event.target.value)}
+              className="h-8 w-full rounded-lg border border-orange-200 bg-white px-2 text-xs font-bold text-slate-800 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+            >
+              <option value="today">Today</option>
+              <option value="7days">7 Days</option>
+              <option value="30days">30 Days</option>
+              <option value="365days">365 Days</option>
+              <option value="all">All Time</option>
+            </select>
+          </label>
           <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between text-[#ea580c]"><span>Units Allotted</span><span className="font-bold">{metrics.totalSharesAllotted}</span></div>
+            <div className="flex justify-between text-[#ea580c]"><span>Units Allotted</span><span className="font-bold">{capitalUnits}</span></div>
             <div className="flex justify-between text-[#ea580c]"><span>Face Value</span><span className="font-bold">₹1,000</span></div>
-            <div className="flex justify-between text-[#ea580c]"><span>Capital Value</span><span className="font-bold">{formatIndianCurrency(metrics.shareCapitalPool)}</span></div>
+            <div className="flex justify-between text-[#ea580c]"><span>Capital Value</span><span className="font-bold">{formatIndianCurrency(capitalValue)}</span></div>
             <div className="flex justify-between text-[#c2410c] pt-2.5 border-t border-[#fed7aa] font-black text-sm">
-              <span>Total</span><span>{formatIndianCurrency(metrics.shareCapitalPool)}</span>
+              <span>Total</span><span>{formatIndianCurrency(capitalValue)}</span>
             </div>
           </div>
         </div>

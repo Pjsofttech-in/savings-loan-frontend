@@ -19,6 +19,28 @@ const ID_DOCUMENT_OPTIONS = [
   "Aadhaar Card", "PAN Card", "Driving License", "Voter ID Card", "Passport", "Other Government ID"
 ];
 
+const ADDRESS_DOCUMENT_OPTIONS = [
+  "Electricity Bill", "Water Bill", "Aadhaar Card", "Driving License", "Voter ID Card", "Passport", "Bank Statement", "Other Address Proof"
+];
+
+function DocumentUpload({ id, label, file, error, onChange }) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-[10px] font-bold text-slate-700 uppercase mb-1">{label} *</label>
+      <input
+        id={id}
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp"
+        onChange={(event) => onChange(event.target.files[0] || null)}
+        aria-invalid={Boolean(error)}
+        className="max-w-xs text-xs text-slate-600 bg-white file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-teal-50 file:text-teal-700 file:font-semibold border border-slate-300 rounded p-1 cursor-pointer"
+      />
+      {file && <p className="text-slate-500 text-[10px] mt-0.5">{file.name}</p>}
+      {error && <p className="text-red-500 text-[10px] mt-0.5">{error}</p>}
+    </div>
+  );
+}
+
 export default function RegistrationForm({ editingMember = null, onCancelEdit, onSuccess }) {
   const [registrationSettings, setRegistrationSettings] = useState(getRegistrationSettings);
   
@@ -121,6 +143,12 @@ export default function RegistrationForm({ editingMember = null, onCancelEdit, o
 
   const [documentType, setDocumentType] = useState(editingMember?.documentType || "Aadhaar Card");
   const [documentFile, setDocumentFile] = useState(null);
+  const [addressProofType, setAddressProofType] = useState("Electricity Bill");
+  const [addressProofFile, setAddressProofFile] = useState(null);
+  const [nomineeDocumentType, setNomineeDocumentType] = useState("Aadhaar Card");
+  const [nomineeDocumentFile, setNomineeDocumentFile] = useState(null);
+  const [nomineeAddressProofType, setNomineeAddressProofType] = useState("Electricity Bill");
+  const [nomineeAddressProofFile, setNomineeAddressProofFile] = useState(null);
   const [witnessDocFile, setWitnessDocFile] = useState(null);
   const [witness2DocFile, setWitness2DocFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -169,9 +197,15 @@ export default function RegistrationForm({ editingMember = null, onCancelEdit, o
     if (!form.personal.nomineeName) newErrors.nomineeName = "Nominee required.";
     if (!editingMember && (!form.personal.password || form.personal.password.length < 8)) newErrors.password = "Min 8 chars required.";
     if (!editingMember && !documentFile) newErrors.document = "Document required.";
+    if (!editingMember && !addressProofFile) newErrors.addressProofDocument = "Member address proof is required.";
+    if (!editingMember && !nomineeDocumentFile) newErrors.nomineeDocument = "Nominee identity proof is required.";
+    if (!editingMember && !nomineeAddressProofFile) newErrors.nomineeAddressProofDocument = "Nominee address proof is required.";
 
     const documentFiles = [
       { file: documentFile, label: "Member document", field: "document" },
+      { file: addressProofFile, label: "Member address proof", field: "addressProofDocument" },
+      { file: nomineeDocumentFile, label: "Nominee identity proof", field: "nomineeDocument" },
+      { file: nomineeAddressProofFile, label: "Nominee address proof", field: "nomineeAddressProofDocument" },
       { file: witnessDocFile, label: "Witness 1 document", field: "witness1Document" },
       { file: witness2DocFile, label: "Witness 2 document", field: "witness2Document" },
     ];
@@ -242,11 +276,17 @@ export default function RegistrationForm({ editingMember = null, onCancelEdit, o
         formData.append("registrationFee", adminRegistrationFee);
         formData.append("monthlyFee", monthlyContribution);
         formData.append("documentType", documentType);
+        formData.append("addressProofType", addressProofType);
+        formData.append("nomineeDocumentType", nomineeDocumentType);
+        formData.append("nomineeAddressProofType", nomineeAddressProofType);
         formData.append("joiningDate", new Date().toISOString().slice(0, 10));
         if (!isPending) formData.append("destinationBank", form.personal.destinationBank);
         formData.append("sourceBank", form.personal.sourceBank);
 
         if (documentFile) formData.append("document", documentFile);
+        if (addressProofFile) formData.append("addressProofDocument", addressProofFile);
+        if (nomineeDocumentFile) formData.append("nomineeDocument", nomineeDocumentFile);
+        if (nomineeAddressProofFile) formData.append("nomineeAddressProofDocument", nomineeAddressProofFile);
         if (witnessDocFile) formData.append("witnessDocument", witnessDocFile);
         if (witness2DocFile) formData.append("witness2Document", witness2DocFile);
 
@@ -339,27 +379,66 @@ export default function RegistrationForm({ editingMember = null, onCancelEdit, o
 
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
             <SelectField id="document-type" label="ID Proof Type *" value={documentType} onChange={(val) => setDocumentType(val)} options={ID_DOCUMENT_OPTIONS} required />
-            <div>
-              <label htmlFor="verification-doc" className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Upload {documentType} {!editingMember && "*"}</label>
-              <input
-                id="verification-doc" 
-                type="file" 
-                accept=".pdf,.jpg,.jpeg,.png,.webp"
-                onChange={(e) => {
-                  setDocumentFile(e.target.files[0] || null);
+            {!editingMember && (
+              <DocumentUpload
+                id="verification-doc"
+                label={`Upload ${documentType}`}
+                file={documentFile}
+                error={errors.document}
+                onChange={(file) => {
+                  setDocumentFile(file);
                   setErrors((previous) => ({ ...previous, document: null, documentSize: null }));
                 }}
-                className="max-w-xs text-xs text-slate-600 bg-white file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-teal-50 file:text-teal-700 file:font-semibold border border-slate-300 rounded p-1 cursor-pointer" 
               />
-              {errors.document && <p className="text-red-500 text-[10px] mt-0.5">{errors.document}</p>}
-              {errors.documentSize && <p className="text-red-500 text-[10px] mt-0.5">{errors.documentSize}</p>}
-            </div>
+            )}
           </div>
+          {!editingMember && (
+            <div className="mt-4 border-t border-slate-200 pt-3">
+              <h3 className="text-[11px] font-extrabold text-teal-800 uppercase mb-2">Member and Nominee Proof Documents</h3>
+              <p className="text-slate-500 text-[11px] mb-3">Upload one identity proof and one address proof for both the member and nominee. Accepted files: PDF, JPG, PNG, or WEBP; maximum 10 MB per file.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <SelectField id="address-proof-type" label="Member Address Proof Type *" value={addressProofType} onChange={setAddressProofType} options={ADDRESS_DOCUMENT_OPTIONS} required />
+                <DocumentUpload
+                  id="member-address-proof"
+                  label={`Upload ${addressProofType}`}
+                  file={addressProofFile}
+                  error={errors.addressProofDocument}
+                  onChange={(file) => {
+                    setAddressProofFile(file);
+                    setErrors((previous) => ({ ...previous, addressProofDocument: null, documentSize: null }));
+                  }}
+                />
+                <SelectField id="nominee-document-type" label="Nominee ID Proof Type *" value={nomineeDocumentType} onChange={setNomineeDocumentType} options={ID_DOCUMENT_OPTIONS} required />
+                <DocumentUpload
+                  id="nominee-identity-proof"
+                  label={`Upload Nominee ${nomineeDocumentType}`}
+                  file={nomineeDocumentFile}
+                  error={errors.nomineeDocument}
+                  onChange={(file) => {
+                    setNomineeDocumentFile(file);
+                    setErrors((previous) => ({ ...previous, nomineeDocument: null, documentSize: null }));
+                  }}
+                />
+                <SelectField id="nominee-address-proof-type" label="Nominee Address Proof Type *" value={nomineeAddressProofType} onChange={setNomineeAddressProofType} options={ADDRESS_DOCUMENT_OPTIONS} required />
+                <DocumentUpload
+                  id="nominee-address-proof"
+                  label={`Upload Nominee ${nomineeAddressProofType}`}
+                  file={nomineeAddressProofFile}
+                  error={errors.nomineeAddressProofDocument}
+                  onChange={(file) => {
+                    setNomineeAddressProofFile(file);
+                    setErrors((previous) => ({ ...previous, nomineeAddressProofDocument: null, documentSize: null }));
+                  }}
+                />
+              </div>
+              {errors.documentSize && <p className="text-red-500 text-[10px] mt-2">{errors.documentSize}</p>}
+            </div>
+          )}
         </FormSection>
 
         {/* Section 3: Dual Witness Verification & Payment Details */}
         <FormSection id="witness-details" number="3" title="Dual Witness Verification & Payment Details" active={true}>
-          
+
           {/* Witness 1 */}
           <div className="mb-4 pb-3 border-b border-slate-200">
             <h4 className="text-xs font-bold text-teal-800 uppercase mb-2">👤 Witness 1 Details</h4>

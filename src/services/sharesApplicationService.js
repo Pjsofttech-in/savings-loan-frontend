@@ -1,11 +1,12 @@
-const SHARES_APPLICATIONS_STORAGE_KEY = "sharesApplications";
+import apiClient from "./apiClient";
 
-export function saveSharesApplication(application) {
-  const saved = JSON.parse(localStorage.getItem(SHARES_APPLICATIONS_STORAGE_KEY) || "[]");
-  saved.push({ ...application, id: crypto.randomUUID(), submittedAt: new Date().toISOString() });
-  localStorage.setItem(SHARES_APPLICATIONS_STORAGE_KEY, JSON.stringify(saved));
+export async function saveSharesApplication(application) {
+  const { data } = await apiClient.post("/api/share-allocations", application);
+  return data;
 }
 
-export function getSharesApplications() {
-  return JSON.parse(localStorage.getItem(SHARES_APPLICATIONS_STORAGE_KEY) || "[]");
+export async function getSharesApplications() {
+  const { data } = await apiClient.get("/api/share-allocations");
+  if (!Array.isArray(data)) throw new Error("The share application service returned an invalid response.");
+  return data;
 }

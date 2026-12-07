@@ -20,9 +20,17 @@ function mergeForm(savedForm) {
 
 function readStoredDraft() {
   try {
-    const savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+    let savedDraft = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!savedDraft) {
+      savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (savedDraft) {
+        sessionStorage.setItem(DRAFT_STORAGE_KEY, savedDraft);
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
+    }
     return savedDraft ? mergeForm(JSON.parse(savedDraft)) : null;
   } catch {
+    sessionStorage.removeItem(DRAFT_STORAGE_KEY);
     localStorage.removeItem(DRAFT_STORAGE_KEY);
     return null;
   }
@@ -73,7 +81,7 @@ export function useMemberForm() {
 
   const saveDraft = () => {
     try {
-      localStorage.setItem(
+      sessionStorage.setItem(
         DRAFT_STORAGE_KEY,
         JSON.stringify(formMethods.getValues()),
       );
@@ -137,7 +145,7 @@ export function useMemberForm() {
       await apiClient.post("/api/members", databasePayload);
       formMethods.reset(initialForm);
       setErrors({});
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
       setMessage({
         type: "success",
         text: "Registration saved successfully to MySQL database!",

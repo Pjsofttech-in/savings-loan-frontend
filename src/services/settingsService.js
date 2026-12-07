@@ -18,7 +18,7 @@ function normalizeSettings(settings) {
 
 export function getRegistrationSettings() {
   try {
-    const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const saved = sessionStorage.getItem(SETTINGS_STORAGE_KEY);
     return normalizeSettings(saved ? JSON.parse(saved) : {
       amount: 500, 
       monthlyFee: 1000, 
@@ -43,7 +43,7 @@ export function getRegistrationSettings() {
 export function saveRegistrationSettings(settings) {
   try {
     const normalized = normalizeSettings(settings);
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
+    sessionStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
     apiClient.put("/api/settings", { value: JSON.stringify(normalized) }).catch(() => {});
     return normalized;
   } catch {
@@ -56,7 +56,7 @@ export async function hydrateRegistrationSettings() {
     const { data } = await apiClient.get("/api/settings");
     if (data?.value) {
       const serverSettings = normalizeSettings(JSON.parse(data.value));
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(serverSettings));
+      sessionStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(serverSettings));
       window.dispatchEvent(new Event("settingsUpdated"));
       return serverSettings;
     }
@@ -72,7 +72,7 @@ export async function saveLoanSettings(loanSettings) {
     loanSettings,
   });
   await apiClient.put("/api/settings", { value: JSON.stringify(nextSettings) });
-  localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(nextSettings));
+  sessionStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(nextSettings));
   window.dispatchEvent(new Event("settingsUpdated"));
   return nextSettings;
 }

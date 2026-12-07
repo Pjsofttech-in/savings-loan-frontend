@@ -32,7 +32,8 @@ export default function List({ onEditMember, view = "registration" }) {
   const [profileSavings, setProfileSavings] = useState([]);
   const [profileShares, setProfileShares] = useState([]);
   const [profileLoans, setProfileLoans] = useState([]);
-  const [profileDocumentUrl, setProfileDocumentUrl] = useState("");
+  const [profileDocuments, setProfileDocuments] = useState([]);
+  const [profileDocumentsError, setProfileDocumentsError] = useState("");
 
   // Filter States
   const [searchQuery, setSearchQuery] = useState("");
@@ -182,14 +183,15 @@ export default function List({ onEditMember, view = "registration" }) {
     if (!selectedMember) return undefined;
 
     let isMounted = true;
-    let documentUrl = "";
+    const documentUrls = [];
 
     Promise.resolve().then(() => {
       if (!isMounted) return;
       setProfileSavings([]);
       setProfileShares([]);
       setProfileLoans([]);
-      setProfileDocumentUrl("");
+      setProfileDocuments([]);
+      setProfileDocumentsError("");
     });
 
     Promise.all([
@@ -208,19 +210,36 @@ export default function List({ onEditMember, view = "registration" }) {
       setProfileLoans(loans.filter(belongsToMember));
     });
 
-    apiClient.get(`/api/members/${selectedMember.id}/document`, { responseType: "blob" })
-      .then((response) => {
-        if (!isMounted) return;
-        documentUrl = URL.createObjectURL(response.data);
-        setProfileDocumentUrl(documentUrl);
-      })
-      .catch(() => {
-        if (isMounted) setProfileDocumentUrl("");
-      });
+    const rawMember = selectedMember.rawMember || selectedMember;
+    const documentKinds = [
+      { kind: "identity", label: rawMember.documentType || "Member ID Proof" },
+      { kind: "address", label: rawMember.addressProofType || "Member Address Proof" },
+      { kind: "nominee-identity", label: rawMember.nomineeDocumentType || "Nominee ID Proof" },
+      { kind: "nominee-address", label: rawMember.nomineeAddressProofType || "Nominee Address Proof" },
+    ];
+    Promise.all(documentKinds.map(async (document) => {
+      try {
+        const response = await apiClient.get(
+          `/api/members/${selectedMember.id}/documents/${document.kind}`,
+          { responseType: "blob" },
+        );
+        if (!isMounted) return null;
+        const url = URL.createObjectURL(response.data);
+        documentUrls.push(url);
+        return { ...document, url };
+      } catch (error) {
+        if (error.response?.status === 404) return null;
+        throw error;
+      }
+    })).then((documents) => {
+      if (isMounted) setProfileDocuments(documents.filter(Boolean));
+    }).catch((error) => {
+      if (isMounted) setProfileDocumentsError(error.message || "Failed to load registration documents.");
+    });
 
     return () => {
       isMounted = false;
-      if (documentUrl) URL.revokeObjectURL(documentUrl);
+      documentUrls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [selectedMember]);
 
@@ -742,13 +761,16 @@ export default function List({ onEditMember, view = "registration" }) {
               {activeTab === "documents" && (
                 <div className="space-y-4">
                   <h3 className="text-base font-black text-[#5b51d8]">Uploaded documents</h3>
-                  {profileDocumentUrl ? (
+                  {profileDocumentsError && <p className="text-xs font-bold text-red-600">{profileDocumentsError}</p>}
+                  {profileDocuments.length ? (
                     <div className="space-y-3">
-                      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-3">
-                        <span className="text-xs font-bold text-slate-700">{rawM?.documentType || "Member ID Proof"}</span>
-                        <button type="button" onClick={() => window.open(profileDocumentUrl, "_blank", "noopener,noreferrer")} className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold">Preview document</button>
-                      </div>
-                      <iframe src={profileDocumentUrl} title="Member document preview" className="w-full h-[520px] rounded-xl border border-slate-200 bg-white" />
+                      {profileDocuments.map((document) => (
+                        <div key={document.kind} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-3">
+                          <span className="text-xs font-bold text-slate-700">{document.label}</span>
+                          <button type="button" onClick={() => window.open(document.url, "_blank", "noopener,noreferrer")} className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold">Preview document</button>
+                        </div>
+                      ))}
+                      <iframe src={profileDocuments[0].url} title={`${profileDocuments[0].label} preview`} className="w-full h-[520px] rounded-xl border border-slate-200 bg-white" />
                     </div>
                   ) : (
                     <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs text-xs font-bold text-slate-600">No uploaded document available.</div>
