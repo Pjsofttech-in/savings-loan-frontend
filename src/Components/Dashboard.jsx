@@ -14,9 +14,16 @@ import {
 
 const MONTHS_LIST = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const CURRENT_YEAR = new Date().getFullYear();
+const SUMMARY_PERIODS = [
+  { key: "today", label: "Today", days: 1 },
+  { key: "7days", label: "7 Days", days: 7 },
+  { key: "30days", label: "30 Days", days: 30 },
+  { key: "365days", label: "365 Days", days: 365 },
+  { key: "total", label: "Total", days: null },
+];
 
 function parseRecordDate(record) {
-  const value = record.paymentDate || record.applicationDate || record.date || record.createdAt;
+  const value = record.paymentDate || record.applicationDate || record.joiningDate || record.date || record.createdAt;
   if (typeof value !== "string") return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   if (!match) return null;
@@ -44,62 +51,49 @@ function getRecordAmount(record) {
   return Number(record.amountMonthly) || Number(record.amount) || 0;
 }
 
+function getAmountForPeriod(records, getAmount, days) {
+  if (days === null) {
+    return records.reduce((sum, record) => sum + getAmount(record), 0);
+  }
+
+  const end = new Date();
+  end.setHours(23, 59, 59, 999);
+  const start = new Date(end);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - days + 1);
+
+  return records.reduce((sum, record) => {
+    const date = parseRecordDate(record);
+    return date && date >= start && date <= end ? sum + getAmount(record) : sum;
+  }, 0);
+}
+
 export default function Dashboard({ onStartRegistration, onShowUserList }) {
-  const [metrics, setMetrics] = useState({
-    totalMembers: 0,
-    totalSharesAllotted: 0,
-    shareCapitalPool: 0,
-    monthlySavingsPool: 0,
-    totalCollections: 0,
-    pendingSavings: 0,
-    verifiedSavingsCount: 0,
-    pendingSavingsCount: 0,
-  });
-  
   const [selectedYear, setSelectedYear] = useState(String(CURRENT_YEAR));
   const [selectedMonth, setSelectedMonth] = useState(String(new Date().getMonth()));
   const [chartPeriod, setChartPeriod] = useState("month");
-  const [capitalPeriod, setCapitalPeriod] = useState("all");
+  const [membersData, setMembersData] = useState([]);
   const [sharesData, setSharesData] = useState([]);
   const [savingsData, setSavingsData] = useState([]);
+  const [loansData, setLoansData] = useState([]);
   const [dataError, setDataError] = useState("");
 
   const fetchDashboardData = useCallback(() => {
     Promise.all([
       apiClient.get('/api/members'),
       apiClient.get('/api/shares'),
-      apiClient.get('/api/savings')
-    ]).then(([membersRes, sharesRes, savingsRes]) => {
+      apiClient.get('/api/savings'),
+      apiClient.get('/api/loans')
+    ]).then(([membersRes, sharesRes, savingsRes, loansRes]) => {
       setDataError("");
       const members = Array.isArray(membersRes.data) ? membersRes.data : [];
       const shares = Array.isArray(sharesRes.data) ? sharesRes.data : [];
       const savings = Array.isArray(savingsRes.data) ? savingsRes.data : [];
+      const loans = Array.isArray(loansRes.data) ? loansRes.data : [];
+      setMembersData(members);
       setSharesData(shares);
       setSavingsData(savings);
-
-      const totalMembers = members.length;
-      const totalSharesAllotted = shares.reduce((sum, s) => sum + (Number(s.quantity) || Number(s.numberOfShares) || 0), 0);
-      const shareCapitalPool = shares.reduce((sum, s) => sum + (Number(s.totalAmount) || (Number(s.quantity || 1) * 1000)), 0);
-
-      const monthlySavingsPool = savings.reduce((sum, sv) => sum + (Number(sv.amountMonthly) || Number(sv.amount) || 0), 0);
-      const pendingSavings = savings
-        .filter(sv => sv.status === "Pending")
-        .reduce((sum, sv) => sum + (Number(sv.amountMonthly) || Number(sv.amount) || 0), 0);
-
-      const totalCollections = shareCapitalPool + monthlySavingsPool;
-      const verifiedSavingsCount = savings.filter(sv => sv.status === "Paid" || sv.status === "Installment").length;
-      const pendingSavingsCount = savings.filter(sv => sv.status === "Pending").length;
-
-      setMetrics({
-        totalMembers,
-        totalSharesAllotted,
-        shareCapitalPool,
-        monthlySavingsPool,
-        totalCollections,
-        pendingSavings,
-        verifiedSavingsCount,
-        pendingSavingsCount,
-      });
+      setLoansData(loans);
 
     }).catch((error) => {
       setDataError(error.response?.data?.message || error.message || "Unable to load dashboard data.");
@@ -177,28 +171,32 @@ export default function Dashboard({ onStartRegistration, onShowUserList }) {
       ? `${MONTHS_LIST[monthIndex]} ${selectedYear}`
       : `Month-wise (${selectedYear})`;
   const formatCurrency = (value) => `₹${Number(value).toLocaleString("en-IN")}`;
-  const capitalPeriodDays = {
-    today: 1,
-    "7days": 7,
-    "30days": 30,
-    "365days": 365,
-  }[capitalPeriod];
-  const capitalPeriodStart = new Date();
-  capitalPeriodStart.setHours(0, 0, 0, 0);
-  if (capitalPeriodDays) capitalPeriodStart.setDate(capitalPeriodStart.getDate() - capitalPeriodDays + 1);
-  const capitalShares = sharesData.filter((share) => {
-    if (capitalPeriod === "all") return true;
-    const date = parseRecordDate(share);
-    return date && date >= capitalPeriodStart && date <= new Date();
+  const amountForShare = (share) => Number(share.paymentAmount)
+    || Number(share.totalAmount)
+    || ((Number(share.numberOfShares) || Number(share.quantity) || 1) * (Number(share.faceValue) || 1000));
+  const amountForLoan = (loan) => Number(loan.amount) || Number(loan.loanAmount) || 0;
+  const amountForMemberFee = (member) => Number(member.registrationFee) || 0;
+  const periodTotals = SUMMARY_PERIODS.map((period) => {
+    const saving = getAmountForPeriod(savingsData, getRecordAmount, period.days);
+    const capital = getAmountForPeriod(sharesData, amountForShare, period.days);
+    const loan = getAmountForPeriod(loansData, amountForLoan, period.days);
+    const memberFee = getAmountForPeriod(membersData, amountForMemberFee, period.days);
+    return {
+      ...period,
+      saving,
+      capital,
+      loan,
+      memberFee,
+      finalAmount: saving + capital + loan + memberFee,
+    };
   });
-  const capitalUnits = capitalShares.reduce(
-    (sum, share) => sum + (Number(share.quantity) || Number(share.numberOfShares) || 0),
-    0,
-  );
-  const capitalValue = capitalShares.reduce(
-    (sum, share) => sum + (Number(share.totalAmount) || (Number(share.quantity || 1) * 1000)),
-    0,
-  );
+  const summaryCards = [
+    { key: "saving", title: "Saving", icon: "🏛️", card: "bg-[#e0f2fe] border-[#bae6fd]", heading: "text-[#0369a1]", row: "text-[#0284c7]", total: "text-[#0369a1] border-[#bae6fd]" },
+    { key: "capital", title: "Capital", icon: "📊", card: "bg-[#ffedd5] border-[#fed7aa]", heading: "text-[#c2410c]", row: "text-[#ea580c]", total: "text-[#c2410c] border-[#fed7aa]" },
+    { key: "loan", title: "Loan", icon: "💳", card: "bg-[#dcfce7] border-[#bbf7d0]", heading: "text-[#15803d]", row: "text-[#16a34a]", total: "text-[#15803d] border-[#bbf7d0]" },
+    { key: "memberFee", title: "Member Fee", icon: "👥", card: "bg-[#f3e8ff] border-[#e9d5ff]", heading: "text-[#7e22ce]", row: "text-[#9333ea]", total: "text-[#7e22ce] border-[#e9d5ff]" },
+    { key: "finalAmount", title: "Final Amount", icon: "💰", card: "bg-[#ccfbf1] border-[#99f6e4]", heading: "text-[#0f766e]", row: "text-[#0d9488]", total: "text-[#0f766e] border-[#99f6e4]" },
+  ];
 
   return (
     <div className="p-2 lg:p-3 max-w-[1450px] mx-auto bg-white rounded-xl border border-slate-200 shadow-sm font-sans text-xs">
@@ -208,97 +206,27 @@ export default function Dashboard({ onStartRegistration, onShowUserList }) {
         </div>
       )}
 
-      {/* 1. Top 5 Metric Cards */}
+      {/* 1. Financial summary cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-[#e0f2fe] border border-[#bae6fd] rounded-2xl p-5 shadow-sm">
-          <div className="flex justify-between items-start mb-3">
-            <span className="text-[#0369a1] text-xs font-black tracking-wider uppercase">Active Members</span>
-            <span className="bg-white/90 w-8 h-8 rounded-xl flex items-center justify-center text-[#0369a1] font-black text-xs shadow-sm">👥</span>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between text-[#0284c7]"><span>Total Enrolled</span><span className="font-bold">{metrics.totalMembers}</span></div>
-            <div className="flex justify-between text-[#0284c7]"><span>Verified Units</span><span className="font-bold">{metrics.verifiedSavingsCount}</span></div>
-            <div className="flex justify-between text-[#0284c7]"><span>Pending Audit</span><span className="font-bold">{metrics.pendingSavingsCount}</span></div>
-            <div className="flex justify-between text-[#0369a1] pt-2.5 border-t border-[#bae6fd] font-black text-sm">
-              <span>Status</span><span>Active</span>
+        {summaryCards.map((card) => (
+          <div key={card.key} className={`${card.card} border rounded-2xl p-4 shadow-sm`}>
+            <div className="flex justify-between items-start mb-3">
+              <span className={`${card.heading} text-xs font-black tracking-wider uppercase`}>{card.title}</span>
+              <span className={`bg-white/90 w-8 h-8 rounded-xl flex items-center justify-center ${card.heading} font-black text-xs shadow-sm`}>{card.icon}</span>
+            </div>
+            <div className="space-y-2 text-xs">
+              {periodTotals.map((period) => (
+                <div
+                  key={period.key}
+                  className={`flex justify-between ${period.key === "total" ? `${card.total} border-t pt-2 font-black text-sm` : card.row}`}
+                >
+                  <span>{period.label}</span>
+                  <span className="font-bold">{formatIndianCurrency(period[card.key])}</span>
+                </div>
+              ))}
             </div>
           </div>
-        </div>
-
-        <div className="bg-[#ffedd5] border border-[#fed7aa] rounded-2xl p-5 shadow-sm">
-          <div className="flex justify-between items-start mb-3">
-            <span className="text-[#c2410c] text-xs font-black tracking-wider uppercase">Capital</span>
-            <span className="bg-white/90 w-8 h-8 rounded-xl flex items-center justify-center text-[#c2410c] font-black text-xs shadow-sm">📊</span>
-          </div>
-          <label className="mb-3 block">
-            <span className="sr-only">Capital time period</span>
-            <select
-              aria-label="Capital time period"
-              value={capitalPeriod}
-              onChange={(event) => setCapitalPeriod(event.target.value)}
-              className="h-8 w-full rounded-lg border border-orange-200 bg-white px-2 text-xs font-bold text-slate-800 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-            >
-              <option value="today">Today</option>
-              <option value="7days">7 Days</option>
-              <option value="30days">30 Days</option>
-              <option value="365days">365 Days</option>
-              <option value="all">All Time</option>
-            </select>
-          </label>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between text-[#ea580c]"><span>Units Allotted</span><span className="font-bold">{capitalUnits}</span></div>
-            <div className="flex justify-between text-[#ea580c]"><span>Face Value</span><span className="font-bold">₹1,000</span></div>
-            <div className="flex justify-between text-[#ea580c]"><span>Capital Value</span><span className="font-bold">{formatIndianCurrency(capitalValue)}</span></div>
-            <div className="flex justify-between text-[#c2410c] pt-2.5 border-t border-[#fed7aa] font-black text-sm">
-              <span>Total</span><span>{formatIndianCurrency(capitalValue)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-[#dcfce7] border border-[#bbf7d0] rounded-2xl p-5 shadow-sm">
-          <div className="flex justify-between items-start mb-3">
-            <span className="text-[#15803d] text-xs font-black tracking-wider uppercase">Monthly Savings</span>
-            <span className="bg-white/90 w-8 h-8 rounded-xl flex items-center justify-center text-[#15803d] font-black text-xs shadow-sm">🏛️</span>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between text-[#16a34a]"><span>Monthly Target</span><span className="font-bold">{formatIndianCurrency(metrics.monthlySavingsPool)}</span></div>
-            <div className="flex justify-between text-[#16a34a]"><span>Verified Pool</span><span className="font-bold">{formatIndianCurrency(metrics.monthlySavingsPool - metrics.pendingSavings)}</span></div>
-            <div className="flex justify-between text-[#16a34a]"><span>Growth Rate</span><span className="font-bold">+12%</span></div>
-            <div className="flex justify-between text-[#15803d] pt-2.5 border-t border-[#bbf7d0] font-black text-sm">
-              <span>Total Pool</span><span>{formatIndianCurrency(metrics.monthlySavingsPool)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-[#f3e8ff] border border-[#e9d5ff] rounded-2xl p-5 shadow-sm">
-          <div className="flex justify-between items-start mb-3">
-            <span className="text-[#7e22ce] text-xs font-black tracking-wider uppercase">Total Portfolio</span>
-            <span className="bg-white/90 w-8 h-8 rounded-xl flex items-center justify-center text-[#7e22ce] font-black text-xs shadow-sm">💰</span>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between text-[#9333ea]"><span>Share Capital</span><span className="font-bold">{formatIndianCurrency(metrics.shareCapitalPool)}</span></div>
-            <div className="flex justify-between text-[#9333ea]"><span>Savings Pool</span><span className="font-bold">{formatIndianCurrency(metrics.monthlySavingsPool)}</span></div>
-            <div className="flex justify-between text-[#9333ea]"><span>Combined</span><span className="font-bold">{formatIndianCurrency(metrics.totalCollections)}</span></div>
-            <div className="flex justify-between text-[#7e22ce] pt-2.5 border-t border-[#e9d5ff] font-black text-sm">
-              <span>Total</span><span>{formatIndianCurrency(metrics.totalCollections)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-[#ccfbf1] border border-[#99f6e4] rounded-2xl p-5 shadow-sm">
-          <div className="flex justify-between items-start mb-3">
-            <span className="text-[#0f766e] text-xs font-black tracking-wider uppercase">Pending Dues</span>
-            <span className="bg-white/90 w-8 h-8 rounded-xl flex items-center justify-center text-[#0f766e] font-black text-xs shadow-sm">⏳</span>
-          </div>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between text-[#0d9488]"><span>Pending Units</span><span className="font-bold">{metrics.pendingSavingsCount} Member</span></div>
-            <div className="flex justify-between text-[#0d9488]"><span>Audit Required</span><span className="font-bold">Verification</span></div>
-            <div className="flex justify-between text-[#0d9488]"><span>Dues Amount</span><span className="font-bold">{formatIndianCurrency(metrics.pendingSavings)}</span></div>
-            <div className="flex justify-between text-[#0f766e] pt-2.5 border-t border-[#99f6e4] font-black text-sm">
-              <span>Total</span><span>{formatIndianCurrency(metrics.pendingSavings)}</span>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* 2. Charts Section */}
