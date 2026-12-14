@@ -68,7 +68,7 @@ function getAmountForPeriod(records, getAmount, days) {
   }, 0);
 }
 
-export default function Dashboard({ onStartRegistration, onShowUserList }) {
+export default function Dashboard({ onShowUserList }) {
   const [selectedYear, setSelectedYear] = useState(String(CURRENT_YEAR));
   const [selectedMonth, setSelectedMonth] = useState(String(new Date().getMonth()));
   const [chartPeriod, setChartPeriod] = useState("month");
@@ -276,7 +276,6 @@ export default function Dashboard({ onStartRegistration, onShowUserList }) {
             </ResponsiveContainer>
           </div>
           <div className="flex gap-4 mt-6 pt-4 border-t border-slate-100 justify-between items-center text-xs">
-            <button onClick={onStartRegistration} className="font-bold text-teal-700 hover:underline cursor-pointer">+ Go to Registration Form →</button>
             <button onClick={onShowUserList} className="font-bold text-slate-700 hover:underline cursor-pointer">View User Records →</button>
           </div>
         </div>

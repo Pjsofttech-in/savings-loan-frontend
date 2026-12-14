@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import logo from "../assets/Pj Soft.png";
 
-function Navbar({ activeView, onNavigate }) {
+function Navbar({ activeView, onNavigate, onLogout }) {
   const navItems = [
     { id: "dashboard", label: "Dashboard" },
-    { id: "registration", label: "Member Registration" },
-    { id: "shares", label: "Shares Application" },
+    { id: "registration", label: "Members" },
+    { id: "shares", label: "Shares" },
     { id: "savings", label: "Monthly Savings" },
-    { id: "loans", label: "Loans" },
+    { id: "loans", label: "Loan Records" },
     { id: "settings", label: "Settings" },
   ];
   const profileRef = useRef(null);
@@ -68,11 +68,13 @@ function Navbar({ activeView, onNavigate }) {
                 <span>Management workspace</span>
               </div>
             )}
+            <button type="button" className="nav-logout" onClick={onLogout}>Sign out</button>
           </div>
         ) : (
           <div className="nav-user">
             <span className="user-avatar">A</span>
             <span>Administrator</span>
+            <button type="button" className="nav-logout" onClick={onLogout}>Sign out</button>
           </div>
         )}
       </header>

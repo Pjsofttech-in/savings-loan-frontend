@@ -4,11 +4,11 @@ import { toSentenceCase } from "./utils/formHelpers";
 import "./App.css";
 import "./banking.css";
 import Navbar from "./Components/navbar";
+import LoginPage from "./user/LoginPage";
+import UserPortal from "./user/UserPortal";
 import Dashboard from "./Components/Dashboard";
-import RegistrationForm from "./Pages/registration/RegistrationForm";
 import RegistrationDashboard from "./Pages/registration/RegistrationDashboard";
 import List from "./Pages/registration/List";
-import SharesApplicationForm from "./Pages/shares/SharesApplicationForm";
 import SharesDashboard from "./Pages/shares/SharesDashboard";
 import SharesList from "./Pages/shares/SharesList"; // Corrected path to shares folder
 
@@ -19,26 +19,67 @@ import MonthlySavingForm from "./Pages/Savings/MonthlySavingForm";
 import MonthlySavingDashboard from "./Pages/Savings/MonthlySavingDashboard";
 import MonthlySavingList from "./Pages/Savings/monthlySavinglist";
 import LoanDashboard from "./Pages/Loans/LoanDashboard";
-import LoanForm from "./Pages/Loans/LoanForm";
 import LoanApplicants from "./Pages/Loans/LoanApplicants";
 import LoanList from "./Pages/Loans/LoanList";
 
 import Settings from "./Pages/Settings";
 
+const AUTH_SESSION_KEY = "pj-auth-session";
+const LEGACY_SENSITIVE_STORAGE_KEYS = [
+  "cached_members_list",
+  "memberRegistrations",
+  "sharesApplications",
+  "memberRegistrationDraft",
+  "app_registration_settings",
+];
+
+function migrateLegacySensitiveStorage() {
+  ["memberRegistrationDraft", "app_registration_settings"].forEach((key) => {
+    const saved = localStorage.getItem(key);
+    if (saved && !sessionStorage.getItem(key)) sessionStorage.setItem(key, saved);
+  });
+  clearLegacySensitiveStorage();
+}
+
+function readAuthSession() {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY) || "null");
+    const token = sessionStorage.getItem("token");
+    if (session && token && Number.isInteger(Number(session.id))
+      && ["ADMIN", "MEMBER"].includes(session.role)) {
+      migrateLegacySensitiveStorage();
+      return session;
+    }
+  } catch {
+    // A malformed session must never grant access to the application.
+  }
+  sessionStorage.clear();
+  return null;
+}
+
+function clearLegacySensitiveStorage() {
+  LEGACY_SENSITIVE_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+}
+
 function App() {
+  const [authSession, setAuthSession] = useState(readAuthSession);
   const [activeView, setActiveView] = useState("dashboard");
   const [regSlide, setRegSlide] = useState("dashboard");
-  const [sharesSlide, setSharesSlide] = useState("dashboard"); // "dashboard" | "form" | "list"
+  const [sharesSlide, setSharesSlide] = useState("dashboard");
   const [savingsSlide, setSavingsSlide] = useState("dashboard"); // "dashboard" | "form" | "list"
   const [loanSlide, setLoanSlide] = useState("dashboard");
-  
-  // Member Edit State
-  const [editingMember, setEditingMember] = useState(null);
+
+  useEffect(() => {
+    const expireSession = () => setAuthSession(null);
+    window.addEventListener("pj-auth-expired", expireSession);
+    return () => window.removeEventListener("pj-auth-expired", expireSession);
+  }, []);
 
   useEffect(() => {
     const formatTextInput = (event) => {
       const field = event.target;
       if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+      if (field.autocomplete === "username") return;
       if (field instanceof HTMLInputElement && !["text", "search"].includes(field.type)) return;
 
       const formattedValue = toSentenceCase(field.value);
@@ -53,15 +94,32 @@ function App() {
     return () => document.removeEventListener("input", formatTextInput, true);
   }, []);
 
+  const handleLogin = (session) => {
+    migrateLegacySensitiveStorage();
+    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+    setAuthSession(session);
+  };
+
+  const handleLogout = () => {
+    sessionStorage.clear();
+    clearLegacySensitiveStorage();
+    setAuthSession(null);
+  };
+
+  if (!authSession) return <LoginPage onLoggedIn={handleLogin} />;
+  if (authSession.role === "MEMBER") {
+    return <UserPortal loggedInMemberId={authSession.id} onLogout={handleLogout} />;
+  }
+
   return (
     <div className="app-shell min-h-screen bg-[#eef2ef]">
       <Navbar 
+        onLogout={handleLogout}
         activeView={activeView} 
         onNavigate={(view) => {
           setActiveView(view);
           if (view === "registration") {
             setRegSlide("dashboard");
-            setEditingMember(null);
           }
           if (view === "shares") setSharesSlide("dashboard");
           if (view === "savings") setSavingsSlide("dashboard");
@@ -73,11 +131,7 @@ function App() {
         
         {/* Main System Dashboard */}
         {activeView === "dashboard" && (
-          <Dashboard
-            onStartRegistration={() => { setActiveView("registration"); setRegSlide("form"); setEditingMember(null); }}
-            onStartSharesApplication={() => { setActiveView("shares"); setSharesSlide("form"); }}
-            onShowUserList={() => { setActiveView("savings"); setSavingsSlide("list"); }}
-          />
+          <Dashboard onShowUserList={() => { setActiveView("savings"); setSavingsSlide("list"); }} />
         )}
 
         {/* Member Registration Sections */}
@@ -85,38 +139,17 @@ function App() {
           <div className="flex flex-col min-h-full">
             <div className="workflow-header bg-white border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm sticky top-[76px] z-20">
               <div className="workflow-tabs flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
-                <button onClick={() => { setRegSlide("dashboard"); setEditingMember(null); }} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "dashboard" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Dashboard</button>
-                <button onClick={() => setRegSlide("form")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "form" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>2. Registration Form</button>
-                <button onClick={() => { setRegSlide("financial"); setEditingMember(null); }} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "financial" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>3. Financial Records</button>
-                <button onClick={() => { setRegSlide("list"); setEditingMember(null); }} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>4. Members</button>
+                <button onClick={() => setRegSlide("dashboard")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "dashboard" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Dashboard</button>
+                <button onClick={() => setRegSlide("financial")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "financial" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Financial Records</button>
+                <button onClick={() => setRegSlide("list")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Members</button>
               </div>
             </div>
             <div className="workflow-content max-w-[1400px] mx-auto w-full flex-1 p-6">
-              {regSlide === "dashboard" && <RegistrationDashboard onStartRegistration={() => { setRegSlide("form"); setEditingMember(null); }} onShowList={() => setRegSlide("list")} />}
-              {regSlide === "form" && (
-                <RegistrationForm 
-                  editingMember={editingMember} 
-                  onCancelEdit={() => { setEditingMember(null); setRegSlide("list"); }}
-                  onSuccess={() => { setEditingMember(null); setRegSlide("list"); }}
-                />
-              )}
+              {regSlide === "dashboard" && <RegistrationDashboard onShowList={() => setRegSlide("list")} />}
               {regSlide === "financial" && (
-                <List
-                  view="financial"
-                  onEditMember={(member) => {
-                    setEditingMember(member);
-                    setRegSlide("form");
-                  }}
-                />
+                <List view="financial" />
               )}
-              {regSlide === "list" && (
-                <List 
-                  onEditMember={(member) => {
-                    setEditingMember(member);
-                    setRegSlide("form");
-                  }} 
-                />
-              )}
+              {regSlide === "list" && <List />}
             </div>
           </div>
         )}
@@ -127,14 +160,12 @@ function App() {
             <div className="workflow-header bg-white border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm sticky top-[76px] z-20">
               <div className="workflow-tabs flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
                 <button onClick={() => setSharesSlide("dashboard")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${sharesSlide === "dashboard" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Dashboard</button>
-                <button onClick={() => setSharesSlide("form")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${sharesSlide === "form" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>2. Shares Form</button>
-                <button onClick={() => setSharesSlide("list")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${sharesSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>3. Shares Records</button>
+                <button onClick={() => setSharesSlide("list")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${sharesSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Shares Records</button>
               </div>
             </div>
             <div className="workflow-content max-w-[1400px] mx-auto w-full flex-1 p-6">
-              {sharesSlide === "dashboard" && <SharesDashboard onStartShares={() => setSharesSlide("form")} onShowList={() => setSharesSlide("list")} />}
-              {sharesSlide === "form" && <SharesApplicationForm />}
-              {sharesSlide === "list" && <SharesList onStartShares={() => setSharesSlide("form")} />}
+              {sharesSlide === "dashboard" && <SharesDashboard onShowList={() => setSharesSlide("list")} />}
+              {sharesSlide === "list" && <SharesList readOnly />}
             </div>
           </div>
         )}
@@ -172,21 +203,13 @@ function App() {
             <div className="workflow-header bg-white border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm sticky top-[76px] z-20">
               <div className="workflow-tabs flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
                 <button onClick={() => setLoanSlide("dashboard")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "dashboard" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Dashboard</button>
-                <button onClick={() => setLoanSlide("form")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "form" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Loan Form</button>
                 <button onClick={() => setLoanSlide("applicants")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "applicants" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Loan Applicants</button>
                 <button onClick={() => setLoanSlide("list")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Loan Records</button>
               </div>
             </div>
             <div className="workflow-content max-w-[1400px] mx-auto w-full flex-1 p-6">
-              {loanSlide === "dashboard" && (
-                <LoanDashboard
-                  onStartLoan={() => setLoanSlide("form")}
-                  onShowApplicants={() => setLoanSlide("applicants")}
-                  onShowList={() => setLoanSlide("list")}
-                />
-              )}
+              {loanSlide === "dashboard" && <LoanDashboard onShowApplicants={() => setLoanSlide("applicants")} onShowList={() => setLoanSlide("list")} />}
               {loanSlide === "applicants" && <LoanApplicants />}
-              {loanSlide === "form" && <LoanForm onSuccess={() => setLoanSlide("applicants")} />}
               {loanSlide === "list" && <LoanList />}
             </div>
           </div>

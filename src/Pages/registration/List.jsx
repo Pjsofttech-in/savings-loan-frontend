@@ -1,6 +1,6 @@
 ﻿// src/Pages/registration/List.jsx
 import { useState, useEffect, useRef } from "react";
-import { fetchMembers } from "../../services/memberService";
+import { deleteMember, fetchMembers } from "../../services/memberService";
 import { fetchShareAllocations } from "../../services/shareService";
 import { fetchLoans } from "../../services/loanService";
 import apiClient from "../../services/apiClient";
@@ -25,6 +25,8 @@ export default function List({ onEditMember, view = "registration" }) {
   const [records, setRecords] = useState([]);
   const [loadingRecords, setLoadingRecords] = useState(true);
   const [recordsError, setRecordsError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
+  const [actionError, setActionError] = useState("");
   
   // Selected Member for Full Profile Modal
   const [selectedMember, setSelectedMember] = useState(null);
@@ -301,6 +303,24 @@ export default function List({ onEditMember, view = "registration" }) {
     }
   };
 
+  const handleDeleteMember = async (record) => {
+    const memberName = record.user || `Member ${record.id}`;
+    if (!window.confirm(`Delete ${memberName} and all related records?`)) return;
+
+    setActionError("");
+    setActionMessage("");
+    try {
+      await deleteMember(record.id);
+      setRecords((currentRecords) => currentRecords.filter((item) => item.id !== record.id));
+      if (selectedMember?.id === record.id) setSelectedMember(null);
+      setActionMessage(`${memberName} and related records deleted successfully.`);
+      window.dispatchEvent(new Event("dataUpdated"));
+      window.dispatchEvent(new Event("membersDeleted"));
+    } catch (error) {
+      setActionError(error.response?.data?.message || error.message || "Could not delete member.");
+    }
+  };
+
   const filteredRecords = records.filter((item) => {
     if (view === "financial" && filterPaymentStatus !== "All" && item.paymentStatus !== filterPaymentStatus) return false;
     if (filterMemberStatus !== "All" && item.memberStatus !== filterMemberStatus) return false;
@@ -360,6 +380,8 @@ export default function List({ onEditMember, view = "registration" }) {
 
   return (
     <div className="p-1 lg:p-2 max-w-[1450px] mx-auto bg-white rounded-xl border border-slate-200 shadow-sm font-sans text-xs">
+      {actionError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">{actionError}</p>}
+      {actionMessage && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{actionMessage}</p>}
       
       {/* Header & Advanced Filters */}
       <div className="mb-2 pb-2 border-b border-slate-200 space-y-1">
@@ -493,13 +515,23 @@ export default function List({ onEditMember, view = "registration" }) {
                     </span>
                   </td>
                   <td className="px-3 py-3.5">
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setActiveTab("personal"); setSelectedMember(record); }}
-                      className="cursor-pointer rounded-md bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
-                    >
-                      View
-                    </button>
+                    <div className="flex justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setActiveTab("personal"); setSelectedMember(record); }}
+                        className="cursor-pointer rounded-md bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteMember(record); }}
+                        className="cursor-pointer rounded-md bg-red-50 px-3 py-1 text-[11px] font-bold text-red-700 transition hover:bg-red-100"
+                        aria-label={`Delete ${record.user}`}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )) : (
@@ -556,13 +588,23 @@ export default function List({ onEditMember, view = "registration" }) {
                     </span>
                   </td>
                   <td className="px-3 py-3.5">
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setActiveTab("personal"); setSelectedMember(record); }}
-                      className="cursor-pointer rounded-md bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
-                    >
-                      View
-                    </button>
+                    <div className="flex justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setActiveTab("personal"); setSelectedMember(record); }}
+                        className="cursor-pointer rounded-md bg-sky-50 px-3 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteMember(record); }}
+                        className="cursor-pointer rounded-md bg-red-50 px-3 py-1 text-[11px] font-bold text-red-700 transition hover:bg-red-100"
+                        aria-label={`Delete ${record.user}`}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )) : (
@@ -667,16 +709,18 @@ export default function List({ onEditMember, view = "registration" }) {
 
                   {/* Modal Header Actions: Edit Profile & Close */}
                   <div className="flex items-center justify-end gap-2">
-                    <button
-                      onClick={() => {
-                        const rec = selectedMember;
-                        setSelectedMember(null);
-                        handleEditClick(rec);
-                      }}
-                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 shadow-sm"
-                    >
-                      ✏️ Edit Profile
-                    </button>
+                    {typeof onEditMember === "function" && (
+                      <button
+                        onClick={() => {
+                          const rec = selectedMember;
+                          setSelectedMember(null);
+                          handleEditClick(rec);
+                        }}
+                        className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 shadow-sm"
+                      >
+                        ✏️ Edit Profile
+                      </button>
+                    )}
                     <button 
                       onClick={() => setSelectedMember(null)}
                       className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm cursor-pointer"

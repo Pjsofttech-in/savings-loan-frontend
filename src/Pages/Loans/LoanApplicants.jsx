@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import apiClient from "../../services/apiClient";
-import { fetchLoans, updateLoanStatus } from "../../services/loanService";
+import { deleteLoan, fetchLoans, updateLoanStatus } from "../../services/loanService";
 import { fetchShareAllocations } from "../../services/shareService";
 import { guarantorList, loanStatus, money } from "./loanUtils";
 
@@ -142,6 +142,20 @@ export default function LoanApplicants() {
     }
   };
 
+  const handleDelete = async (loan) => {
+    const loanName = loan.loanNo || `Application ${loan.id}`;
+    if (!window.confirm(`Delete ${loanName} and its payment history?`)) return;
+    setError("");
+    setNotice("");
+    try {
+      await deleteLoan(loan.id);
+      setNotice(`${loanName} deleted.`);
+      window.dispatchEvent(new Event("dataUpdated"));
+    } catch (actionError) {
+      setError(errorText(actionError, "Could not delete the loan."));
+    }
+  };
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-3 font-sans">
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">{error}</p>}
@@ -178,7 +192,7 @@ export default function LoanApplicants() {
               <tr>
                 <th className="p-3">Applicant</th><th className="p-3">Applied</th><th className="p-3">Requested loan</th>
                 <th className="p-3">Paid savings</th><th className="p-3">Share capital</th><th className="p-3">Total assets</th>
-                <th className="p-3">Status</th><th className="p-3">Admin decision</th>
+                <th className="p-3">Status</th><th className="p-3">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -204,13 +218,16 @@ export default function LoanApplicants() {
                     <td className="p-3 font-bold text-teal-800">{money(loan.savingsTotal + loan.shareCapitalTotal)}</td>
                     <td className="p-3"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${status === "Rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>{status}</span></td>
                     <td className="p-3">
-                      {status === "Pending" ? (
-                        <div className="flex min-w-32 flex-wrap gap-1.5">
-                          <button type="button" disabled={overLimit} title={overLimit ? `Requested loan is above the member's limit of ${money(eligibleLimit)}` : undefined} onClick={() => handleDecision(loan, "Approved")} className="rounded-md bg-emerald-700 px-2 py-1.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Approve</button>
-                          <button type="button" onClick={() => handleDecision(loan, "Rejected")} className="rounded-md bg-red-700 px-2 py-1.5 text-[10px] font-bold text-white">Reject</button>
-                          {overLimit && <span className="w-full text-[10px] font-semibold text-red-700">Above limit of {money(eligibleLimit)}</span>}
-                        </div>
-                      ) : <span className="text-[10px] text-slate-500">Decision recorded</span>}
+                      <div className="flex min-w-32 flex-wrap gap-1.5">
+                        {status === "Pending" ? (
+                          <>
+                            <button type="button" disabled={overLimit} title={overLimit ? `Requested loan is above the member's limit of ${money(eligibleLimit)}` : undefined} onClick={() => handleDecision(loan, "Approved")} className="rounded-md bg-emerald-700 px-2 py-1.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Approve</button>
+                            <button type="button" onClick={() => handleDecision(loan, "Rejected")} className="rounded-md bg-red-700 px-2 py-1.5 text-[10px] font-bold text-white">Reject</button>
+                            {overLimit && <span className="w-full text-[10px] font-semibold text-red-700">Above limit of {money(eligibleLimit)}</span>}
+                          </>
+                        ) : <span className="text-[10px] text-slate-500">Decision recorded</span>}
+                        <button type="button" onClick={() => handleDelete(loan)} className="rounded-md bg-red-50 px-2 py-1.5 text-[10px] font-bold text-red-700 hover:bg-red-100">Delete</button>
+                      </div>
                     </td>
                   </tr>
                 );

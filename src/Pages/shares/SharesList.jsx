@@ -2,9 +2,11 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import apiClient from "../../services/apiClient";
 
-export default function ShareList({ onStartShares }) {
+export default function ShareList({ onStartShares, readOnly = false }) {
   const [shares, setShares] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
   
   // Advanced Filter states
   const [searchQuery, setSearchQuery] = useState("");
@@ -126,8 +128,27 @@ export default function ShareList({ onStartShares }) {
     return filteredShares.slice(start, start + entriesPerPage);
   }, [filteredShares, currentPage, entriesPerPage]);
 
+  const handleDeleteShare = async (share) => {
+    if (!window.confirm(`Permanently delete share record ${share.id}?`)) return;
+    setActionError("");
+    setActionNotice("");
+    try {
+      await apiClient.delete(`/api/shares/${encodeURIComponent(share.id)}`);
+      setShares((currentShares) => currentShares.filter((item) => item.id !== share.id));
+      setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil((filteredShares.length - 1) / entriesPerPage))));
+      setSelectedShareInfo((current) => current?.id === share.id ? null : current);
+      setEditingShare((current) => current?.id === share.id ? null : current);
+      setActionNotice(`${share.id} deleted.`);
+      window.dispatchEvent(new Event("dataUpdated"));
+    } catch (error) {
+      setActionError(error.response?.data?.message || error.message || "Could not delete the share record.");
+    }
+  };
+
   return (
     <div className="max-w-[1400px] mx-auto font-sans space-y-1">
+      {actionError && <p className="text-red-600 text-xs" role="alert">{actionError}</p>}
+      {actionNotice && <p className="text-emerald-700 text-xs" role="status">{actionNotice}</p>}
       
       {/* Filters Panel */}
       <div className="bg-white p-2 rounded-xl shadow-sm border border-slate-200">
@@ -263,12 +284,12 @@ export default function ShareList({ onStartShares }) {
                 <th className="p-3.5">Payment Bank</th>
                 <th className="p-3.5">Transaction No</th>
                 <th className="p-3.5 text-center">Range (i)</th>
-                <th className="p-3.5 text-center">Action</th>
+                {!readOnly && <th className="p-3.5 text-center">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700 bg-white">
               {loading ? (
-                <tr><td colSpan="12" className="p-8 text-center text-slate-400">Loading dynamic share records from server...</td></tr>
+                <tr><td colSpan={readOnly ? 11 : 12} className="p-8 text-center text-slate-400">Loading dynamic share records from server...</td></tr>
               ) : paginatedData.length > 0 ? (
                 paginatedData.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 transition">
@@ -298,19 +319,31 @@ export default function ShareList({ onStartShares }) {
                         ℹ️
                       </button>
                     </td>
-                    <td className="p-3.5 text-center">
-                      <button
-                        onClick={() => setEditingShare(item)}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] transition cursor-pointer shadow-sm"
-                      >
-                        Edit / Status
-                      </button>
-                    </td>
+                    {!readOnly && (
+                      <td className="p-3.5 text-center">
+                        <div className="flex justify-center gap-2">
+                          <button
+                            onClick={() => setEditingShare(item)}
+                            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-[11px] transition cursor-pointer shadow-sm"
+                          >
+                            Edit / Status
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteShare(item)}
+                            className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-lg text-[11px] transition cursor-pointer"
+                            aria-label={`Delete share ${item.id}`}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="12" className="p-8 text-center text-slate-400">No share records found matching your filters.</td>
+                  <td colSpan={readOnly ? 11 : 12} className="p-8 text-center text-slate-400">No share records found matching your filters.</td>
                 </tr>
               )}
             </tbody>
@@ -410,7 +443,7 @@ export default function ShareList({ onStartShares }) {
       )}
 
       {/* Edit Share & Status Modal */}
-      {editingShare && (
+      {!readOnly && editingShare && (
         <EditShareModal 
           share={editingShare} 
           onClose={() => setEditingShare(null)} 

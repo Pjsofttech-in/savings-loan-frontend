@@ -5,7 +5,7 @@ import { daysBetweenDates, isLoanOverdue, loanStatus, money, outstandingAmount }
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export default function LoanDashboard({ onStartLoan, onShowApplicants, onShowList }) {
+export default function LoanDashboard({ onShowApplicants, onShowList }) {
   const [loans, setLoans] = useState([]);
   const [settings, setSettings] = useState(() => getRegistrationSettings().loanSettings);
   const [loading, setLoading] = useState(true);
@@ -66,7 +66,6 @@ export default function LoanDashboard({ onStartLoan, onShowApplicants, onShowLis
         <div className="flex gap-2">
           <button type="button" onClick={onShowApplicants} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">Review applicants</button>
           <button type="button" onClick={onShowList} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">View loan records</button>
-          <button type="button" onClick={onStartLoan} className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800">+ Loan Form</button>
         </div>
       </div>
 

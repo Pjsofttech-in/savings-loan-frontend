@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { FormField, SelectField, FormSection } from "./RegistrationFields";
 import { completeMemberRegistration, validateDocumentFile } from "../../services/paymentService";
 import { updateMember } from "../../services/memberService";
@@ -45,7 +45,7 @@ export default function RegistrationForm({ editingMember = null, onCancelEdit, o
   const [registrationSettings, setRegistrationSettings] = useState(getRegistrationSettings);
   
   // Helper function to find fees for a specific member type
-  const getFeesForType = (typeName, settingsObj = registrationSettings) => {
+  const getFeesForType = useCallback((typeName, settingsObj = registrationSettings) => {
     if (settingsObj?.memberTypesWithFee && Array.isArray(settingsObj.memberTypesWithFee)) {
       const found = settingsObj.memberTypesWithFee.find(
         (t) => t.name.toLowerCase() === typeName.toLowerCase()
@@ -58,7 +58,7 @@ export default function RegistrationForm({ editingMember = null, onCancelEdit, o
       regFee: settingsObj?.amount || settingsObj?.fee || 500,
       monthlyFee: settingsObj?.monthlyFee || 1000
     };
-  };
+  }, [registrationSettings]);
 
   const initialMemberType = editingMember?.memberType || registrationSettings.memberTypes?.[0] || "General";
   const initialFees = getFeesForType(initialMemberType, registrationSettings);
@@ -139,7 +139,7 @@ export default function RegistrationForm({ editingMember = null, onCancelEdit, o
 
     window.addEventListener("settingsUpdated", handleSettingsUpdate);
     return () => window.removeEventListener("settingsUpdated", handleSettingsUpdate);
-  }, [form.personal.memberType]);
+  }, [form.personal.memberType, getFeesForType]);
 
   const [documentType, setDocumentType] = useState(editingMember?.documentType || "Aadhaar Card");
   const [documentFile, setDocumentFile] = useState(null);

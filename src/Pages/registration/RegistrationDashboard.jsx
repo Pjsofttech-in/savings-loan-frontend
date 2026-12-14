@@ -35,7 +35,7 @@ function getFee(member, share) {
   return Number.isFinite(fee) && fee > 0 ? fee : 0;
 }
 
-export default function RegistrationDashboard({ onStartRegistration, onShowList }) {
+export default function RegistrationDashboard({ onShowList }) {
   const [stats, setStats] = useState({
     today: { count: 0, amount: 0 },
     week: { count: 0, amount: 0 },
@@ -463,10 +463,9 @@ export default function RegistrationDashboard({ onStartRegistration, onShowList 
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center">
           <div>
             <h3 className="text-[#102a43] text-base font-bold mb-1">Member Onboarding</h3>
-            <p className="text-slate-500 text-xs">Register new members or view database list.</p>
+            <p className="text-slate-500 text-xs">Review member records or view the database list.</p>
           </div>
           <div className="flex gap-2">
-            <button onClick={onStartRegistration} className="bg-teal-700 text-white font-bold px-4 py-2 rounded-lg text-xs cursor-pointer">+ Register</button>
             <button onClick={onShowList} className="bg-slate-100 text-slate-700 font-bold px-4 py-2 rounded-lg text-xs cursor-pointer">View List →</button>
           </div>
         </div>

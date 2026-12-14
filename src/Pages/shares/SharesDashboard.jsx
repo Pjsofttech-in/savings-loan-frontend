@@ -4,7 +4,7 @@ import apiClient from "../../services/apiClient";
 
 const MONTHS_LIST = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export default function SharesDashboard({ onStartShare, onShowList }) {
+export default function SharesDashboard({ onShowList }) {
   const [stats, setStats] = useState({
     today: { count: 0, amount: 0 },
     week: { count: 0, amount: 0 },
@@ -199,9 +199,8 @@ export default function SharesDashboard({ onStartShare, onShowList }) {
       {/* Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center">
-          <div><h3 className="text-[#102a43] text-base font-bold mb-1">Share Allocation</h3><p className="text-slate-500 text-xs">Allocate new shares or view records.</p></div>
+          <div><h3 className="text-[#102a43] text-base font-bold mb-1">Share Records</h3><p className="text-slate-500 text-xs">Review existing share allocations.</p></div>
           <div className="flex gap-2">
-            {onStartShare && <button onClick={onStartShare} className="bg-teal-700 text-white font-bold px-4 py-2 rounded-lg text-xs cursor-pointer">+ Allocate</button>}
             {onShowList && <button onClick={onShowList} className="bg-[#1677d2] text-white font-bold px-4 py-2 rounded-lg text-xs cursor-pointer">View Records →</button>}
           </div>
         </div>

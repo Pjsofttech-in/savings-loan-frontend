@@ -9,6 +9,8 @@ export default function MonthlySavingList({ onStartSaving }) {
   const [savings, setSavings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
 
   // Advanced Filter states
   const [searchQuery, setSearchQuery] = useState("");
@@ -32,6 +34,7 @@ export default function MonthlySavingList({ onStartSaving }) {
       .then(res => {
         const data = Array.isArray(res.data) ? res.data : [];
         setSavings(data.map(item => ({
+          rawId: item.id,
           id: item.id ? `SAV-${item.id}` : "SAV-UNKNOWN",
           memberId: item.memberId ? `MEM-${item.memberId}` : "Unknown member",
           noOfMembers: item.numberOfMembers || 1,
@@ -87,6 +90,22 @@ export default function MonthlySavingList({ onStartSaving }) {
     const start = (currentPage - 1) * entriesPerPage;
     return filteredSavings.slice(start, start + entriesPerPage);
   }, [filteredSavings, currentPage, entriesPerPage]);
+
+  const handleDeleteSaving = async (saving) => {
+    if (!window.confirm(`Permanently delete savings record ${saving.id}?`)) return;
+    setActionError("");
+    setActionNotice("");
+    try {
+      await apiClient.delete(`/api/savings/${encodeURIComponent(saving.rawId)}`);
+      setSavings((currentSavings) => currentSavings.filter((item) => item.rawId !== saving.rawId));
+      setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil((filteredSavings.length - 1) / entriesPerPage))));
+      setSelectedSaving((current) => current?.rawId === saving.rawId ? null : current);
+      setActionNotice(`${saving.id} deleted.`);
+      window.dispatchEvent(new Event("dataUpdated"));
+    } catch (error) {
+      setActionError(error.response?.data?.message || error.message || "Could not delete the savings record.");
+    }
+  };
 
   return (
     <div className="max-w-[1400px] mx-auto font-sans space-y-1">
@@ -175,6 +194,8 @@ export default function MonthlySavingList({ onStartSaving }) {
       </div>
 
       {loadError && <p className="text-red-600 text-xs" role="alert">{loadError}</p>}
+      {actionError && <p className="text-red-600 text-xs" role="alert">{actionError}</p>}
+      {actionNotice && <p className="text-emerald-700 text-xs" role="status">{actionNotice}</p>}
 
       <div className="flex flex-wrap items-center gap-3 py-1">
         <div className="bg-white border border-slate-200 px-4 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-2">
@@ -207,12 +228,12 @@ export default function MonthlySavingList({ onStartSaving }) {
                 <th className="p-3.5">Monthly Amount</th>
                 <th className="p-3.5">Payment Mode</th>
                 <th className="p-3.5">Payment Status</th>
-                <th className="p-3.5 text-center">Action ("i")</th>
+                <th className="p-3.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700 bg-white">
               {loading ? (
-                <tr><td colSpan="7" className="p-8 text-center text-slate-400">Loading live savings records from database...</td></tr>
+                <tr><td colSpan="8" className="p-8 text-center text-slate-400">Loading live savings records from database...</td></tr>
               ) : paginatedData.length > 0 ? (
                 paginatedData.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50 transition">
@@ -230,22 +251,34 @@ export default function MonthlySavingList({ onStartSaving }) {
                       </span>
                     </td>
                     <td className="p-3.5 text-center">
-                      <button
-                        onClick={() => {
-                          setSelectedSaving(item);
-                          setCalculatorPaid(item.amountMonthly);
-                        }}
-                        className="w-7 h-7 rounded-full bg-teal-50 text-teal-700 font-black border border-teal-200 hover:bg-teal-700 hover:text-white transition cursor-pointer inline-flex items-center justify-center shadow-xs"
-                        title="View Details & Due Calculator"
-                      >
-                        i
-                      </button>
+                      <div className="flex justify-center gap-2">
+                        <button
+                          onClick={() => {
+                            setSelectedSaving(item);
+                            setCalculatorPaid(item.amountMonthly);
+                          }}
+                          className="w-7 h-7 rounded-full bg-teal-50 text-teal-700 font-black border border-teal-200 hover:bg-teal-700 hover:text-white transition cursor-pointer inline-flex items-center justify-center shadow-xs"
+                          title="View Details & Due Calculator"
+                        >
+                          i
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSaving(item)}
+                          disabled={item.rawId == null}
+                          title={item.rawId == null ? "This record has no database ID and cannot be deleted." : undefined}
+                          className="rounded-md bg-red-50 px-2.5 py-1 text-[10px] font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          aria-label={`Delete ${item.id}`}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="7" className="p-8 text-center text-slate-400">No saving records found matching your filters.</td>
+                  <td colSpan="8" className="p-8 text-center text-slate-400">No saving records found matching your filters.</td>
                 </tr>
               )}
             </tbody>
