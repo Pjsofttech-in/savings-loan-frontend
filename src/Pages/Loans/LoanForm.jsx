@@ -77,6 +77,16 @@ export default function LoanForm({ onSuccess }) {
     return { payable, installment: months > 0 ? payable / months : 0 };
   }, [form.amount, form.termMonths, form.annualInterestRate]);
 
+  const emiPlans = useMemo(() => {
+    const principal = Number(form.amount) || 0;
+    const rate = Number(form.annualInterestRate) || 0;
+    return principal > 0 ? [3, 6, 9, 12].map((months) => {
+      const interest = principal * rate / 100 * months / 12;
+      const total = principal + interest;
+      return { months, interest, total, installment: total / months };
+    }) : [];
+  }, [form.amount, form.annualInterestRate]);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
@@ -136,17 +146,62 @@ export default function LoanForm({ onSuccess }) {
               </select>
             </label>
             {form.memberId && (
-              <div className="grid grid-cols-1 gap-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-xs sm:col-span-2 sm:grid-cols-3 lg:col-span-3">
+              <div className="space-y-3 rounded-lg border border-sky-200 bg-sky-50 p-4 text-xs sm:col-span-2 lg:col-span-3">
                 {loadingEligibility ? (
-                  <p className="m-0 text-slate-600 sm:col-span-3">Loading savings and share balance…</p>
+                  <p className="m-0 text-slate-600">Loading member investment and loan history…</p>
                 ) : eligibility?.error ? (
-                  <p role="alert" className="m-0 text-red-800 sm:col-span-3">{eligibility.error}</p>
+                  <p role="alert" className="m-0 text-red-800">{eligibility.error}</p>
                 ) : (
                   <>
-                    <div><span className="block text-sky-800">Paid savings</span><strong className="text-base font-black text-[#102a43]">{money(eligibility.data.savingsTotal)}</strong></div>
-                    <div><span className="block text-sky-800">Share capital</span><strong className="text-base font-black text-[#102a43]">{money(eligibility.data.shareCapitalTotal)}</strong></div>
-                    <div><span className="block text-sky-800">Maximum loan allowed</span><strong className="text-base font-black text-teal-800">{money(eligibleLimit)}</strong></div>
-                    <p className="m-0 text-[10px] leading-4 text-slate-600 sm:col-span-3">The loan amount cannot be more than the member&apos;s paid savings plus share capital. The loan cannot be approved above this limit.</p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                      <div><span className="block text-sky-800">Total paid savings</span><strong className="text-base font-black text-[#102a43]">{money(eligibility.data.savingsTotal)}</strong></div>
+                      <div><span className="block text-sky-800">Total share investment</span><strong className="text-base font-black text-[#102a43]">{money(eligibility.data.shareCapitalTotal)}</strong></div>
+                      <div><span className="block text-sky-800">Monthly investment</span><strong className="text-base font-black text-[#102a43]">{money(eligibility.data.monthlyInvestment)}</strong></div>
+                      <div><span className="block text-sky-800">Yearly investment{eligibility.data.investmentYear ? ` (${eligibility.data.investmentYear})` : ""}</span><strong className="text-base font-black text-[#102a43]">{money(eligibility.data.yearlyInvestment)}</strong></div>
+                      <div><span className="block text-sky-800">Maximum loan allowed</span><strong className="text-base font-black text-teal-800">{money(eligibleLimit)}</strong></div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+                      <div className="rounded-lg border border-sky-100 bg-white p-3">
+                        <strong className="block text-sky-900">Monthly savings history</strong>
+                        {eligibility.data.savingsHistory?.length ? (
+                          <div className="mt-2 max-h-44 overflow-y-auto">
+                            {eligibility.data.savingsHistory.map((item) => (
+                              <div key={item.id} className="flex items-center justify-between border-b border-slate-100 py-1.5 last:border-0">
+                                <span className="text-slate-600">{item.month || "—"} {item.year || ""}<small className="ml-1 text-slate-400">({item.status || "—"})</small></span>
+                                <strong className="text-slate-800">{money(item.amount)}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        ) : <p className="mt-2 text-slate-500">No savings history.</p>}
+                      </div>
+                      <div className="rounded-lg border border-sky-100 bg-white p-3">
+                        <strong className="block text-sky-900">Share investment history</strong>
+                        {eligibility.data.shareHistory?.length ? (
+                          <div className="mt-2 max-h-44 overflow-y-auto">
+                            {eligibility.data.shareHistory.map((item) => (
+                              <div key={item.id} className="flex items-center justify-between border-b border-slate-100 py-1.5 last:border-0">
+                                <span className="text-slate-600">{item.numberOfShares || 0} shares · {item.applicationDate || "—"}<small className="ml-1 text-slate-400">({item.paymentStatus || item.status || "—"})</small></span>
+                                <strong className="text-slate-800">{money(item.paymentAmount)}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        ) : <p className="mt-2 text-slate-500">No share history.</p>}
+                      </div>
+                      <div className="rounded-lg border border-sky-100 bg-white p-3">
+                        <strong className="block text-sky-900">Loan history</strong>
+                        {eligibility.data.loanHistory?.length ? (
+                          <div className="mt-2 max-h-44 overflow-y-auto">
+                            {eligibility.data.loanHistory.map((item) => (
+                              <div key={item.id} className="flex items-center justify-between border-b border-slate-100 py-1.5 last:border-0">
+                                <span className="text-slate-600">{item.loanNo || `Loan ${item.id}`} · {item.status}<small className="block text-slate-400">{item.termMonths} months · Due {item.dueDate || "—"}</small></span>
+                                <strong className="text-slate-800">{money(item.outstandingAmount)}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        ) : <p className="mt-2 text-slate-500">No previous loan history.</p>}
+                      </div>
+                    </div>
+                    <p className="m-0 text-[10px] leading-4 text-slate-600">The loan amount cannot be more than the member&apos;s paid savings plus share capital. The loan cannot be approved above this limit.</p>
                   </>
                 )}
               </div>
@@ -184,6 +239,32 @@ export default function LoanForm({ onSuccess }) {
           <div><span className="block text-teal-800">Estimated monthly installment</span><strong className="text-base font-black text-[#102a43]">{money(totals.installment)}</strong></div>
           <p className="m-0 max-w-sm text-[10px] leading-4 text-slate-600">Estimate uses simple interest. The rate is 0% by default; confirm the loan terms with the member before approval.</p>
         </div>
+        {emiPlans.length > 0 && (
+          <section className="overflow-hidden rounded-lg border border-slate-200">
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
+              <strong className="text-xs text-slate-800">EMI plans</strong>
+              <p className="mt-1 text-[10px] text-slate-500">Calculated from the requested principal and proposed annual interest rate.</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="bg-teal-700 text-white">
+                  <tr><th className="p-3">EMI plan</th><th className="p-3">Interest ({Number(form.annualInterestRate) || 0}% p.a.)</th><th className="p-3">Savings</th><th className="p-3">Total</th><th className="p-3">Monthly EMI</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {emiPlans.map((plan) => (
+                    <tr key={plan.months} className={Number(form.termMonths) === plan.months ? "bg-teal-50" : "hover:bg-slate-50"}>
+                      <td className="p-3 font-bold">{money(plan.installment)} x {plan.months}m</td>
+                      <td className="p-3">{plan.interest > 0 ? `${money(plan.interest)} (${Number(form.annualInterestRate) || 0}%)` : "No Cost"}</td>
+                      <td className="p-3">{money(0)}</td>
+                      <td className="p-3 font-bold">{money(plan.total)}</td>
+                      <td className="p-3"><button type="button" onClick={() => setForm((current) => ({ ...current, termMonths: String(plan.months) }))} className="rounded-md border border-teal-300 px-2 py-1 text-[10px] font-bold text-teal-800">Use {plan.months} months</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
         <div className="flex justify-end border-t border-slate-200 pt-4">
           <button type="submit" disabled={submitting || loadingMembers || !members.length || loadingEligibility || Boolean(eligibility?.error) || eligibleLimit <= 0 || overLimit || !guarantorsReady} className="rounded-lg bg-teal-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60">
             {submitting ? "Saving application…" : "Submit loan application"}
