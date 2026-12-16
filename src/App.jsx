@@ -4,7 +4,7 @@ import { toSentenceCase } from "./utils/formHelpers";
 import "./App.css";
 import "./banking.css";
 import Navbar from "./Components/navbar";
-import LoginPage from "./user/LoginPage";
+import PublicLanding from "./user/PublicLanding";
 import UserPortal from "./user/UserPortal";
 import Dashboard from "./Components/Dashboard";
 import RegistrationDashboard from "./Pages/registration/RegistrationDashboard";
@@ -94,19 +94,13 @@ function App() {
     return () => document.removeEventListener("input", formatTextInput, true);
   }, []);
 
-  const handleLogin = (session) => {
-    migrateLegacySensitiveStorage();
-    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
-    setAuthSession(session);
-  };
-
   const handleLogout = () => {
     sessionStorage.clear();
     clearLegacySensitiveStorage();
     setAuthSession(null);
   };
 
-  if (!authSession) return <LoginPage onLoggedIn={handleLogin} />;
+  if (!authSession) return <PublicLanding />;
   if (authSession.role === "MEMBER") {
     return <UserPortal loggedInMemberId={authSession.id} onLogout={handleLogout} />;
   }
