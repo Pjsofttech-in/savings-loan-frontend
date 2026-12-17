@@ -5,8 +5,10 @@ import "./App.css";
 import "./banking.css";
 import Navbar from "./Components/navbar";
 import Dashboard from "./Components/Dashboard";
+import RegistrationForm from "./Pages/registration/RegistrationForm";
 import RegistrationDashboard from "./Pages/registration/RegistrationDashboard";
 import List from "./Pages/registration/List";
+import SharesApplicationForm from "./Pages/shares/SharesApplicationForm";
 import SharesDashboard from "./Pages/shares/SharesDashboard";
 import SharesList from "./Pages/shares/SharesList"; // Corrected path to shares folder
 
@@ -17,6 +19,7 @@ import MonthlySavingForm from "./Pages/Savings/MonthlySavingForm";
 import MonthlySavingDashboard from "./Pages/Savings/MonthlySavingDashboard";
 import MonthlySavingList from "./Pages/Savings/monthlySavinglist";
 import LoanDashboard from "./Pages/Loans/LoanDashboard";
+import LoanForm from "./Pages/Loans/LoanForm";
 import LoanApplicants from "./Pages/Loans/LoanApplicants";
 import LoanList from "./Pages/Loans/LoanList";
 
@@ -141,12 +144,14 @@ function App() {
             <div className="workflow-header bg-white border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm sticky top-[76px] z-20">
               <div className="workflow-tabs flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
                 <button onClick={() => setRegSlide("dashboard")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "dashboard" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Dashboard</button>
+                <button onClick={() => setRegSlide("form")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "form" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Registration Form</button>
                 <button onClick={() => setRegSlide("financial")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "financial" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Financial Records</button>
                 <button onClick={() => setRegSlide("list")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${regSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Members</button>
               </div>
             </div>
             <div className="workflow-content max-w-[1400px] mx-auto w-full flex-1 p-6">
               {regSlide === "dashboard" && <RegistrationDashboard onShowList={() => setRegSlide("list")} />}
+              {regSlide === "form" && <RegistrationForm onSuccess={() => setRegSlide("list")} />}
               {regSlide === "financial" && (
                 <List view="financial" />
               )}
@@ -161,11 +166,13 @@ function App() {
             <div className="workflow-header bg-white border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm sticky top-[76px] z-20">
               <div className="workflow-tabs flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
                 <button onClick={() => setSharesSlide("dashboard")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${sharesSlide === "dashboard" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Dashboard</button>
+                <button onClick={() => setSharesSlide("form")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${sharesSlide === "form" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Shares Form</button>
                 <button onClick={() => setSharesSlide("list")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${sharesSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Shares Records</button>
               </div>
             </div>
             <div className="workflow-content max-w-[1400px] mx-auto w-full flex-1 p-6">
               {sharesSlide === "dashboard" && <SharesDashboard onShowList={() => setSharesSlide("list")} />}
+              {sharesSlide === "form" && <SharesApplicationForm />}
               {sharesSlide === "list" && <SharesList readOnly />}
             </div>
           </div>
@@ -204,12 +211,14 @@ function App() {
             <div className="workflow-header bg-white border-b border-slate-200 px-8 py-3 flex items-center justify-between shadow-sm sticky top-[76px] z-20">
               <div className="workflow-tabs flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
                 <button onClick={() => setLoanSlide("dashboard")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "dashboard" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Dashboard</button>
+                <button onClick={() => setLoanSlide("form")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "form" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Loan Application</button>
                 <button onClick={() => setLoanSlide("applicants")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "applicants" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Loan Applicants</button>
                 <button onClick={() => setLoanSlide("list")} className={`workflow-tab px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${loanSlide === "list" ? "bg-teal-700 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>Loan Records</button>
               </div>
             </div>
             <div className="workflow-content max-w-[1400px] mx-auto w-full flex-1 p-6">
               {loanSlide === "dashboard" && <LoanDashboard onShowApplicants={() => setLoanSlide("applicants")} onShowList={() => setLoanSlide("list")} />}
+              {loanSlide === "form" && <LoanForm onSuccess={() => setLoanSlide("applicants")} />}
               {loanSlide === "applicants" && <LoanApplicants />}
               {loanSlide === "list" && <LoanList />}
             </div>
