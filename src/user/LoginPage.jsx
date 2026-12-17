@@ -39,10 +39,11 @@ function Icon({ name }) {
 
 export default function LoginPage({ onLoggedIn, notice = "" }) {
   const [remembered] = useState(readRemembered);
-  const [role, setRole] = useState(remembered?.role || "MEMBER");
-  const [userId, setUserId] = useState(remembered?.userId || "");
+  const rememberedAdmin = remembered?.role === "ADMIN" ? remembered : null;
+  const [role, setRole] = useState("ADMIN");
+  const [userId, setUserId] = useState(rememberedAdmin?.userId || "");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(Boolean(remembered));
+  const [remember, setRemember] = useState(Boolean(rememberedAdmin));
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState("");
