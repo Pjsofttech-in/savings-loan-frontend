@@ -5,7 +5,6 @@ import "./App.css";
 import "./banking.css";
 import Navbar from "./Components/navbar";
 import Dashboard from "./Components/Dashboard";
-import LoginPage from "./user/LoginPage";
 import RegistrationDashboard from "./Pages/registration/RegistrationDashboard";
 import List from "./Pages/registration/List";
 import SharesDashboard from "./Pages/shares/SharesDashboard";
@@ -67,7 +66,6 @@ function clearLegacySensitiveStorage() {
 
 function App() {
   const [adminSession, setAdminSession] = useState(readAdminSession);
-  const [authNotice, setAuthNotice] = useState("");
   const [activeView, setActiveView] = useState("dashboard");
   const [regSlide, setRegSlide] = useState("dashboard");
   const [sharesSlide, setSharesSlide] = useState("dashboard");
@@ -82,7 +80,6 @@ function App() {
     const handleAuthExpired = () => {
       sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
       setAdminSession(null);
-      setAuthNotice("Your session expired. Please sign in again.");
     };
 
     window.addEventListener("pj-auth-expired", handleAuthExpired);
@@ -108,27 +105,10 @@ function App() {
     return () => document.removeEventListener("input", formatTextInput, true);
   }, []);
 
-  const handleLoggedIn = (session) => {
-    if (session.role !== "ADMIN") {
-      sessionStorage.removeItem("token");
-      setAuthNotice("This portal is for administrators. Choose Administrator sign-in.");
-      return;
-    }
-
-    sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(session));
-    setAdminSession(session);
-    setAuthNotice("");
-  };
-
   const handleLogout = () => {
     sessionStorage.removeItem("token");
     sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
     setAdminSession(null);
-    setAuthNotice("");
-  };
-
-  if (!adminSession) {
-    return <LoginPage onLoggedIn={handleLoggedIn} notice={authNotice} />;
   }
 
   return (
