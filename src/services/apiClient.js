@@ -25,7 +25,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && !error.config?.url?.includes('/api/auth/login')) {
-      sessionStorage.clear();
+      sessionStorage.removeItem('token');
       window.dispatchEvent(new Event('pj-auth-expired'));
     }
     return Promise.reject(error);
