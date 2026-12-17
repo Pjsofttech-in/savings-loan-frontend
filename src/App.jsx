@@ -4,8 +4,6 @@ import { toSentenceCase } from "./utils/formHelpers";
 import "./App.css";
 import "./banking.css";
 import Navbar from "./Components/navbar";
-import LoginPage from "./user/LoginPage";
-import UserPortal from "./user/UserPortal";
 import Dashboard from "./Components/Dashboard";
 import RegistrationDashboard from "./Pages/registration/RegistrationDashboard";
 import List from "./Pages/registration/List";
@@ -24,7 +22,6 @@ import LoanList from "./Pages/Loans/LoanList";
 
 import Settings from "./Pages/Settings";
 
-const AUTH_SESSION_KEY = "pj-auth-session";
 const LEGACY_SENSITIVE_STORAGE_KEYS = [
   "cached_members_list",
   "memberRegistrations",
@@ -41,28 +38,11 @@ function migrateLegacySensitiveStorage() {
   clearLegacySensitiveStorage();
 }
 
-function readAuthSession() {
-  try {
-    const session = JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY) || "null");
-    const token = sessionStorage.getItem("token");
-    if (session && token && Number.isInteger(Number(session.id))
-      && ["ADMIN", "MEMBER"].includes(session.role)) {
-      migrateLegacySensitiveStorage();
-      return session;
-    }
-  } catch {
-    // A malformed session must never grant access to the application.
-  }
-  sessionStorage.clear();
-  return null;
-}
-
 function clearLegacySensitiveStorage() {
   LEGACY_SENSITIVE_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
 }
 
 function App() {
-  const [authSession, setAuthSession] = useState(readAuthSession);
   const [activeView, setActiveView] = useState("dashboard");
   const [regSlide, setRegSlide] = useState("dashboard");
   const [sharesSlide, setSharesSlide] = useState("dashboard");
@@ -70,9 +50,7 @@ function App() {
   const [loanSlide, setLoanSlide] = useState("dashboard");
 
   useEffect(() => {
-    const expireSession = () => setAuthSession(null);
-    window.addEventListener("pj-auth-expired", expireSession);
-    return () => window.removeEventListener("pj-auth-expired", expireSession);
+    migrateLegacySensitiveStorage();
   }, []);
 
   useEffect(() => {
@@ -94,27 +72,9 @@ function App() {
     return () => document.removeEventListener("input", formatTextInput, true);
   }, []);
 
-  const handleLogin = (session) => {
-    migrateLegacySensitiveStorage();
-    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
-    setAuthSession(session);
-  };
-
-  const handleLogout = () => {
-    sessionStorage.clear();
-    clearLegacySensitiveStorage();
-    setAuthSession(null);
-  };
-
-  if (!authSession) return <LoginPage onLoggedIn={handleLogin} />;
-  if (authSession.role === "MEMBER") {
-    return <UserPortal loggedInMemberId={authSession.id} onLogout={handleLogout} />;
-  }
-
   return (
     <div className="app-shell min-h-screen bg-[#eef2ef]">
       <Navbar 
-        onLogout={handleLogout}
         activeView={activeView} 
         onNavigate={(view) => {
           setActiveView(view);
