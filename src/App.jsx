@@ -24,6 +24,7 @@ import LoanApplicants from "./Pages/Loans/LoanApplicants";
 import LoanList from "./Pages/Loans/LoanList";
 
 import Settings from "./Pages/Settings";
+import AdminLogin from "./Pages/AdminLogin";
 
 const LEGACY_SENSITIVE_STORAGE_KEYS = [
   "cached_members_list",
@@ -69,6 +70,7 @@ function clearLegacySensitiveStorage() {
 
 function App() {
   const [adminSession, setAdminSession] = useState(readAdminSession);
+  const [sessionNotice, setSessionNotice] = useState("");
   const [activeView, setActiveView] = useState("dashboard");
   const [regSlide, setRegSlide] = useState("dashboard");
   const [sharesSlide, setSharesSlide] = useState("dashboard");
@@ -82,6 +84,7 @@ function App() {
   useEffect(() => {
     const handleAuthExpired = () => {
       sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      setSessionNotice("Your session has expired. Please sign in again.");
       setAdminSession(null);
     };
 
@@ -111,7 +114,19 @@ function App() {
   const handleLogout = () => {
     sessionStorage.removeItem("token");
     sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+    setSessionNotice("");
     setAdminSession(null);
+  }
+
+  const handleAdminLogin = (session) => {
+    sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(session));
+    setSessionNotice("");
+    setAdminSession(session);
+  };
+
+  // Every admin API call needs the bearer token issued at sign-in, so nothing else renders without it.
+  if (!adminSession) {
+    return <AdminLogin notice={sessionNotice} onLogin={handleAdminLogin} />;
   }
 
   return (
